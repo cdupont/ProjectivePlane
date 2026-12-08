@@ -40,6 +40,10 @@ COLUMN_COLOR = YELLOW
 ROW_COLOR = BLUE
 POINT_COLOR = WHITE
 TIP_COLOR = RED
+# diagonal families to draw, as slope -> colour. A slope-m line steps one row
+# down and m columns across (AffineGrid.step); -1 is the same family as N - 1.
+# Add 2 and -2 (= 3) to draw every family of the plane.
+DIAGONALS = {1: GREEN, -1: ORANGE}
 
 
 def column_x(c: float) -> float:
@@ -88,7 +92,7 @@ def surface_point(d: float, x: float, converge: float, roll: float, spin: float)
     return point - ((1 - converge) * grid_centre + converge * shape_centre)
 
 
-def cell_point(r: int, c: float, converge: float, roll: float, spin: float) -> np.ndarray:
+def cell_point(r: float, c: float, converge: float, roll: float, spin: float) -> np.ndarray:
     return surface_point(r * SPACING, column_x(c), converge, roll, spin)
 
 
@@ -132,8 +136,30 @@ class ConeScene(ThreeDScene):
                 group.add(curve(closing, ROW_COLOR, 2).set_stroke(opacity=b))
             return group
 
+        # diagonals: the lines of each slope family, taken from the grid so they
+        # are exactly the plane's lines, drawn one step (row to row) at a time.
+        # On the cone each becomes a spiral. A step that wraps past the grid's
+        # edge is drawn to a ghost column (-1 or N), like the rows' closing
+        # segments, and fades in as the cone rolls up.
+        def diagonals() -> VGroup:
+            a, b, s = state()
+            group = VGroup()
+            for slope, color in DIAGONALS.items():
+                direction = GRID.at_infinity[slope % N + 1]
+                for cells in GRID.lines_towards(direction):
+                    for r, c in cells[:-1]:
+                        end = c + slope
+                        wraps = not 0 <= end < N
+                        samples = [
+                            cell_point(r + t, c + slope * t, a, b, s)
+                            for t in np.linspace(0, 1, 7)
+                        ]
+                        group.add(curve(samples, color, 2).set_stroke(opacity=b if wraps else 1))
+            return group
+
         column_lines = always_redraw(columns)
         row_lines = always_redraw(rows)
+        diagonal_lines = always_redraw(diagonals)
 
         # points with their numbers; they keep facing the camera
         points = VGroup()
@@ -164,7 +190,7 @@ class ConeScene(ThreeDScene):
         )
 
         self.add_fixed_orientation_mobjects(*points)
-        self.add(row_lines, column_lines, points)
+        self.add(row_lines, diagonal_lines, column_lines, points)
         self.wait()
 
         # 1. the apex comes in from infinity: parallel columns now meet
