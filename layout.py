@@ -82,6 +82,19 @@ class GridLayout:
             case ArcSlot(m):
                 return (1, m, 0)
 
+    def slot_at(self, coords: Coords) -> Slot:
+        """The slot with these homogeneous coordinates, in any scaling."""
+        n = self.order
+        x, y, z = (c % n for c in coords)
+        if z:
+            inv = pow(z, -1, n)
+            return GridSlot(x * inv % n, y * inv % n)
+        if x:
+            return ArcSlot(y * pow(x, -1, n) % n)
+        if y:
+            return ArcSlot(None)
+        raise ValueError("(0 : 0 : 0) is not a point")
+
     # Transformations act on positions, not on points: every point moves
     # from its slot to the transformed slot. Each returns a new layout and
     # leaves this one unchanged, so old and new can be animated. Which key
@@ -103,7 +116,7 @@ class GridLayout:
         """Projective swap: (x : y : z) -> (z : y : x); the left column <-> the arc, vertical fixed."""
         return self._moved(self._projective_swap_slot)
 
-    # Helpers: the same transformations on a single slot (milestone 2).
+    # Helpers: the same transformations on a single slot.
 
     def _moved(self, move: Callable[[Slot], Slot]) -> "GridLayout":
         """The layout once the point in every slot s has moved to move(s).
@@ -120,16 +133,36 @@ class GridLayout:
         )
 
     def _roll_slot(self, slot: Slot) -> Slot:
-        raise NotImplementedError
+        match slot:
+            case GridSlot(x, y):
+                return GridSlot(x, (y + 1) % self.order)
+            case _:
+                return slot
 
     def _shear_slot(self, slot: Slot) -> Slot:
-        raise NotImplementedError
+        n = self.order
+        match slot:
+            case GridSlot(x, y):
+                return GridSlot(x, (y + x) % n)
+            case ArcSlot(None):
+                return slot
+            case ArcSlot(m):
+                return ArcSlot((m + 1) % n)
 
     def _transpose_slot(self, slot: Slot) -> Slot:
-        raise NotImplementedError
+        match slot:
+            case GridSlot(x, y):
+                return GridSlot(y, x)
+            case ArcSlot(None):
+                return ArcSlot(0)
+            case ArcSlot(0):
+                return ArcSlot(None)
+            case ArcSlot(m):
+                return ArcSlot(pow(m, -1, self.order))
 
     def _projective_swap_slot(self, slot: Slot) -> Slot:
-        raise NotImplementedError
+        x, y, z = self.coordinates(slot)
+        return self.slot_at((z, y, x))
 
 
 def is_prime(n: int) -> bool:
