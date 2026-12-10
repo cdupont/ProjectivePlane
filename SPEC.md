@@ -75,7 +75,8 @@ possible arrangement of the grid and arc.
 
 | Component | Responsibility |
 |---|---|
-| Model | Projective plane: points, lines, directions, the affine grid, homogeneous coordinates (x : y : z), transformations as point permutations. Pure Python, no Manim. |
+| Model | The projective plane as an incidence structure: points (ids, one icon each) and lines (sets of points). No coordinates, nothing about the screen. Used to check that transformations send lines to lines. Pure Python, no Manim. |
+| Layout | How the plane is shown: a coordinate chart. Slots (grid (x, y), arc slope m, vertical), each with homogeneous coordinates (x : y : z), from which it builds the model's lines. The F4 key order. The transformations r, s, t, p as permutations of slots. Pure Python, no Manim. |
 | View state | What is shown: selected point, toggled points at infinity, current positions. Plain data. |
 | Renderer | Builds mobjects from model + view state: points (icons), arc, lines. Animates between two states. |
 | Controller | The scene: receives key and mouse events, updates view state, asks the renderer to animate. |
@@ -89,13 +90,16 @@ flowchart LR
         rend["Renderer<br/>icons · arc · lines<br/>animates old → new"]
     end
 
-    model["Model (pure Python)<br/>points · lines · slots<br/>r · s · t · p as permutations"]
+    model["Model (pure Python)<br/>points · lines"]
+    layout["Layout (pure Python)<br/>slots · coordinates · keys<br/>r · s · t · p on slots"]
     vs["ViewState (plain data)<br/>placement slot ↔ id<br/>selection · toggles"]
 
-    ctrl -- "get transformation" --> model
+    layout -- "builds" --> model
+    ctrl -- "get transformation" --> layout
     ctrl -- "new ViewState" --> vs
     vs -- "old + new" --> rend
     rend -- "lines through points" --> model
+    rend -- "slots" --> layout
     rend -- "self.play(...)" --> screen([Screen])
 ```
 
@@ -128,12 +132,13 @@ flowchart LR
   handler.
 
 ### Milestones
-1. Data structures: points (fixed id, homogeneous coordinates), lines,
-   slots (grid (x, y) and arc slope m), the slot ↔ id placement, and the
-   view state (selection, toggles). Plain data, no behaviour yet; tests
-   that the plane builds with the right counts (M1).
-2. Model: affine grid, directions, roll, shear, transpose and projective
-   swap as permutations; tests.
+1. Data structures: the model (points as ids, lines as sets of points),
+   the layout (grid and arc slots, their coordinates, key order; it builds
+   the model's lines), and the view state (placement slot → point,
+   selection, toggles). No behaviour yet; tests of the axioms (M1) and of
+   the layout's slots and keys.
+2. Layout transformations: roll, shear, transpose and projective swap as
+   permutations of slots; tests that each sends lines to lines (M3).
 3. Static view: grid, arc of points at infinity, icons, colours (F1, V2).
 4. Mouse selection and lines through a point (F2, F3).
 5. Line toggles (F4).
@@ -143,7 +148,7 @@ flowchart LR
 8. Help overlay and polish (V3, F10).
 
 ### Testing
-- Model: pytest on the axioms, lines as wrapped straight lines, roll,
+- Model and layout: pytest on the axioms, lines as wrapped straight lines, roll,
   shear, transpose and projective swap as collineations (with their effect
   on the points at infinity), n presses of r and s and 2 presses of t and
   p being the identity, for n = 2, 3, 5, 7.
