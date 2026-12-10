@@ -6,7 +6,7 @@ import pytest
 
 from controller import key_points
 from layout import ArcSlot, GridSlot, build
-from style import COLOURS, ICONS, arc_radius, colours, icon, position, positions
+from style import COLOURS, ICONS, arc_angle, arc_radius, colours, icon, position, positions
 
 ORDERS = [2, 3, 5, 7]
 DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -62,8 +62,15 @@ def test_arc_positions(n):
             x, y = position(slot, n)
             assert math.isclose(math.hypot(x, y), arc_radius(n))
             assert arc_radius(n) > half_diagonal
-            expected = 90 if slot.slope is None else math.degrees(math.atan(slot.slope))
-            assert math.isclose(math.degrees(math.atan2(y, x)), expected)
+            assert math.isclose(math.atan2(y, x), arc_angle(slot.slope, n))
+
+
+@pytest.mark.parametrize("n", ORDERS)
+def test_arc_angles(n):
+    degrees = [math.degrees(arc_angle(m, n)) for m in [*range(n), None]]
+    assert degrees[0] == 0 and math.isclose(degrees[1], 45) and degrees[-1] == 90
+    gaps = [b - a for a, b in zip(degrees[1:], degrees[2:])]
+    assert all(math.isclose(g, 45 / (n - 1)) for g in gaps)  # even from 45° to 90°
 
 
 @pytest.mark.parametrize("n", ORDERS)

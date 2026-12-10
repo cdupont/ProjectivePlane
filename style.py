@@ -49,19 +49,32 @@ def arc_radius(order: int) -> float:
     return (order - 1) / 2 * math.sqrt(2) + ARC_MARGIN
 
 
+def arc_angle(slope: int | None, order: int) -> float:
+    """The angle of an arc slot, in radians.
+
+    Horizontal is at 0°, slope 1 at 45° and vertical at 90°, where their
+    grid lines point. Slopes 2 .. n-1 wrap around the grid, so they have no
+    direction of their own: they are spaced evenly between 45° and 90°.
+    """
+    if slope is None:
+        return math.pi / 2
+    if slope == 0:
+        return 0.0
+    return math.pi / 4 * (1 + (slope - 1) / (order - 1))
+
+
 def position(slot: Slot, order: int) -> tuple[float, float]:
     """The slot's (x, y) position, centred on the grid centre.
 
     Grid slot (x, y) is x columns right and y rows up from the bottom-left.
-    The arc slot of slope m is at angle atan(m) on a quarter circle around
-    the grid centre; vertical is at 90°.
+    Arc slots sit on a quarter circle around the grid centre, at arc_angle.
     """
     match slot:
         case GridSlot(x, y):
             half = (order - 1) / 2
             return (x - half, y - half)
         case ArcSlot(slope):
-            angle = math.pi / 2 if slope is None else math.atan(slope)
+            angle = arc_angle(slope, order)
             radius = arc_radius(order)
             return (radius * math.cos(angle), radius * math.sin(angle))
 
