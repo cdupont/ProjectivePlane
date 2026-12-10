@@ -7,7 +7,8 @@ these coordinates, so the layout builds the plane; the plane itself keeps
 no coordinates.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from collections.abc import Callable
 from itertools import product
 
 from plane import Line, Point, ProjectivePlane
@@ -30,16 +31,49 @@ Slot = GridSlot | ArcSlot
 
 
 @dataclass(frozen=True)
-class Layout:
+class GridLayout:
     order: int
-    # slot id = index: the grid row by row from the bottom-left, then the arc
-    # by slope 0 .. order-1, then vertical
-    slots: tuple[Slot, ...]
-    # key k + 1 (F4) belongs to key_points[k]: horizontal, slope 1 ..
-    # order-1, vertical
-    key_points: tuple[Point, ...]
+    # grid[x][y] is the point at column x, row y; (0, 0) is the bottom-left
+    grid: tuple[tuple[Point, ...], ...]
+    # arc[m] is the point at slope m; arc[order] is the vertical one
+    arc: tuple[Point, ...]
+    # the reverse lookup, point -> slot, filled in by __post_init__
+    _slot_of: dict[Point, Slot] = field(init=False, repr=False, compare=False)
 
-    def coordinates(self, slot: Slot) -> Coords:
+    def __post_init__(self):
+        n = self.order
+        if len(self.grid) != n or any(len(column) != n for column in self.grid):
+            raise ValueError(f"the grid must be {n} x {n}")
+        if len(self.arc) != n + 1:
+            raise ValueError(f"the arc must hold {n + 1} points")
+        slot_of = {self.point_at(slot): slot for slot in self.slots()}
+        if sorted(slot_of) != list(range(n * n + n + 1)):
+            raise ValueError("every point must appear exactly once")
+        object.__setattr__(self, "_slot_of", slot_of)
+
+    def slots(self) -> tuple[Slot, ...]:
+        """Every position: the grid column by column, then the arc."""
+        n = self.order
+        return (
+            *(GridSlot(x, y) for x in range(n) for y in range(n)),
+            *(ArcSlot(m) for m in range(n)),
+            ArcSlot(None),
+        )
+
+    def point_at(self, slot: Slot) -> Point:
+        match slot:
+            case GridSlot(x, y):
+                return self.grid[x][y]
+            case ArcSlot(None):
+                return self.arc[self.order]
+            case ArcSlot(m):
+                return self.arc[m]
+
+    def slot_of(self, point: Point) -> Slot:
+        return self._slot_of[point]
+
+    @staticmethod
+    def coordinates(slot: Slot) -> Coords:
         match slot:
             case GridSlot(x, y):
                 return (x, y, 1)
@@ -48,34 +82,83 @@ class Layout:
             case ArcSlot(m):
                 return (1, m, 0)
 
+    # Transformations act on positions, not on points: every point moves
+    # from its slot to the transformed slot. Each returns a new layout and
+    # leaves this one unchanged, so old and new can be animated. Which key
+    # triggers which is the controller's business.
+
+    def roll(self) -> "GridLayout":
+        """Roll: (x, y) -> (x, y+1) mod n; arc slots stay fixed."""
+        return self._moved(self._roll_slot)
+
+    def shear(self) -> "GridLayout":
+        """Shear: (x, y) -> (x, y+x) mod n; slope m -> m+1 mod n, vertical fixed."""
+        return self._moved(self._shear_slot)
+
+    def transpose(self) -> "GridLayout":
+        """Transpose: (x, y) -> (y, x); slope m -> 1/m, horizontal <-> vertical."""
+        return self._moved(self._transpose_slot)
+
+    def projective_swap(self) -> "GridLayout":
+        """Projective swap: (x : y : z) -> (z : y : x); the left column <-> the arc, vertical fixed."""
+        return self._moved(self._projective_swap_slot)
+
+    # Helpers: the same transformations on a single slot (milestone 2).
+
+    def _moved(self, move: Callable[[Slot], Slot]) -> "GridLayout":
+        """The layout once the point in every slot s has moved to move(s).
+
+        If move is not a bijection, some slot is left empty (-1) and the
+        new layout is rejected by __post_init__.
+        """
+        n = self.order
+        moved = {move(slot): self.point_at(slot) for slot in self.slots()}
+        return GridLayout(
+            order=n,
+            grid=tuple(tuple(moved.get(GridSlot(x, y), -1) for y in range(n)) for x in range(n)),
+            arc=(*(moved.get(ArcSlot(m), -1) for m in range(n)), moved.get(ArcSlot(None), -1)),
+        )
+
+    def _roll_slot(self, slot: Slot) -> Slot:
+        raise NotImplementedError
+
+    def _shear_slot(self, slot: Slot) -> Slot:
+        raise NotImplementedError
+
+    def _transpose_slot(self, slot: Slot) -> Slot:
+        raise NotImplementedError
+
+    def _projective_swap_slot(self, slot: Slot) -> Slot:
+        raise NotImplementedError
+
 
 def is_prime(n: int) -> bool:
     return n >= 2 and all(n % d for d in range(2, int(n**0.5) + 1))
 
 
-def build(order: int) -> tuple[ProjectivePlane, Layout]:
-    """The plane of the given prime order and its layout.
+def build(order: int) -> tuple[ProjectivePlane, GridLayout]:
+    """The plane of the given prime order and its starting layout.
 
-    Point ids start out equal to slot ids: point i is first shown in slot i.
+    Points are numbered row by row from the bottom-left, (x, y) -> y*n + x,
+    then along the arc: slope m -> n² + m, vertical -> n² + n.
     """
     if not is_prime(order):
         raise ValueError(f"order must be prime, got {order}")
     n = order
-    slots: tuple[Slot, ...] = (
-        *(GridSlot(x, y) for y in range(n) for x in range(n)),
-        *(ArcSlot(m) for m in range(n)),
-        ArcSlot(None),
+    layout = GridLayout(
+        order=n,
+        grid=tuple(tuple(y * n + x for y in range(n)) for x in range(n)),
+        arc=tuple(range(n * n, n * n + n + 1)),
     )
-    layout = Layout(order=n, slots=slots, key_points=tuple(range(n * n, n * n + n + 1)))
 
     # a line is the set of points whose coordinates (x : y : z) satisfy
     # ax + by + cz = 0; (a, b, c) and its nonzero multiples give the same line
-    coords = [layout.coordinates(s) for s in slots]
+    placed = [(layout.point_at(s), layout.coordinates(s)) for s in layout.slots()]
     lines: set[Line] = set()
     for a, b, c in product(range(n), repeat=3):
         if (a, b, c) != (0, 0, 0):
             lines.add(frozenset(
-                p for p, (x, y, z) in enumerate(coords) if (a * x + b * y + c * z) % n == 0
+                p for p, (x, y, z) in placed if (a * x + b * y + c * z) % n == 0
             ))
     plane = ProjectivePlane(order=n, lines=tuple(sorted(lines, key=sorted)))
     return plane, layout

@@ -54,7 +54,7 @@ possible arrangement of the grid and arc.
 |---|---|---|
 | M1 | Axioms | n²+n+1 points and lines, n+1 points per line, two lines meet in exactly one point. |
 | M2 | Computed lines | Every displayed line is computed from the model, never drawn by hand. |
-| M3 | Collineations | Transformations send lines to lines; after each one, the display matches the model under the current placement (the model itself never changes). |
+| M3 | Collineations | Transformations send lines to lines; after each one, the display matches the model under the current layout (the model itself never changes). |
 | M4 | Generation | r, s, t and p together generate the full collineation group PGL(3, n), of order n³(n³−1)(n²−1) (372,000 for n = 5): every arrangement of the points in the grid and arc slots that keeps lines as lines is reachable. s, t, p alone already suffice; r is kept because it is the most readable move. |
 
 ### Visual
@@ -76,26 +76,26 @@ possible arrangement of the grid and arc.
 | Component | Responsibility |
 |---|---|
 | Model | The projective plane as an incidence structure: points (ids, one icon each) and lines (sets of points). No coordinates, nothing about the screen. Used to check that transformations send lines to lines. Pure Python, no Manim. |
-| Layout | How the plane is shown: a coordinate chart. Slots (grid (x, y), arc slope m, vertical), each with homogeneous coordinates (x : y : z), from which it builds the model's lines. The F4 key order. The transformations r, s, t, p as permutations of slots. Pure Python, no Manim. |
-| View state | What is shown: selected point, toggled points at infinity, current positions. Plain data. |
-| Renderer | Builds mobjects from model + view state: points (icons), arc, lines. Animates between two states. |
-| Controller | The scene: receives key and mouse events, updates view state, asks the renderer to animate. |
+| GridLayout | How the plane is shown: which point is where. Fields: the order, `grid[x][y]` (the point at column x, row y) and `arc[m]` (the point at slope m; `arc[n]` vertical). Each slot has homogeneous coordinates (x : y : z), from which the starting layout builds the model's lines. Rejects any layout where a point is missing or repeated. Lookups both ways (point at a slot, slot of a point). The transformations r, s, t, p take no arguments and return a new layout, leaving the old one for the animation. Pure Python, no Manim. |
+| View state | What is shown: the current GridLayout, the selected point, the toggled key points. Plain data, replaced (never changed) on each event. |
+| Renderer | Builds mobjects from model + view state: points (icons), arc, lines. Animates between two states. Its look comes from a style module (no Manim): one icon per point, one colour per key point, and each slot's position. |
+| Controller | The scene: receives key and mouse events, updates view state, asks the renderer to animate. Owns the F4 key order: key k+1 → the point it controls. |
 
 ```mermaid
 flowchart LR
     user([User]) -- "key / mouse" --> ctrl
 
     subgraph scene["Manim scene (OpenGL window)"]
-        ctrl["Controller<br/>on_key_press · on_mouse_press<br/>hit-testing"]
+        ctrl["Controller<br/>on_key_press · on_mouse_press<br/>hit-testing · key → point"]
         rend["Renderer<br/>icons · arc · lines<br/>animates old → new"]
     end
 
     model["Model (pure Python)<br/>points · lines"]
-    layout["Layout (pure Python)<br/>slots · coordinates · keys<br/>r · s · t · p on slots"]
-    vs["ViewState (plain data)<br/>placement slot ↔ id<br/>selection · toggles"]
+    layout["GridLayout (pure Python)<br/>grid · arc · coordinates<br/>r · s · t · p → new layout"]
+    vs["ViewState (plain data)<br/>layout · selection · toggles"]
 
     layout -- "builds" --> model
-    ctrl -- "get transformation" --> layout
+    ctrl -- "transform" --> layout
     ctrl -- "new ViewState" --> vs
     vs -- "old + new" --> rend
     rend -- "lines through points" --> model
@@ -106,9 +106,10 @@ flowchart LR
 - Points are identified by a fixed id. Transformations move ids to new
   positions, so selections and toggles (F4) follow them.
 - A transformation acts on positions, not ids: the point in slot X
-  (grid (x, y) or arc slope m) moves to slot f(X). Every slot is always
-  occupied, so after p the arc still shows a full line, just made of
-  other ids.
+  (grid (x, y) or arc slope m) moves to slot f(X). It returns a new
+  GridLayout; if f is not a bijection, the new layout is rejected. Every
+  slot is always occupied, so after p the arc still shows a full line,
+  just made of other ids.
 - Hit-testing: a mouse click gives scene coordinates. The controller picks
   the nearest point within a radius, or nothing.
 - Line geometry: on the flat grid a line wraps around the edges. It is drawn
@@ -133,12 +134,14 @@ flowchart LR
 
 ### Milestones
 1. Data structures: the model (points as ids, lines as sets of points),
-   the layout (grid and arc slots, their coordinates, key order; it builds
-   the model's lines), and the view state (placement slot → point,
-   selection, toggles). No behaviour yet; tests of the axioms (M1) and of
-   the layout's slots and keys.
-2. Layout transformations: roll, shear, transpose and projective swap as
-   permutations of slots; tests that each sends lines to lines (M3).
+   the GridLayout (order, grid, arc; slot coordinates; it builds the
+   model's lines and rejects a missing or repeated point), the view state
+   (layout, selection, toggles), the controller's key → point map (F4),
+   and the style (icons, colours, slot positions). Signatures of the four
+   transformations, with no bodies yet. Tests of the axioms (M1), the
+   layout, the key order and the style.
+2. Layout transformations: the slot helpers behind roll, shear, transpose
+   and projective swap; tests that each sends lines to lines (M3).
 3. Static view: grid, arc of points at infinity, icons, colours (F1, V2).
 4. Mouse selection and lines through a point (F2, F3).
 5. Line toggles (F4).

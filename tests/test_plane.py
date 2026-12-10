@@ -1,4 +1,4 @@
-"""M1: the built structure is a projective plane of the given order."""
+"""The built structure is a projective plane of the given order."""
 
 from itertools import combinations
 
