@@ -38,7 +38,7 @@ possible arrangement of the grid and arc.
 ### Functional
 | ID | Name | Description |
 |---|---|---|
-| F1 | Initial view | n² affine points in a grid, (0, 0) at the bottom-left, each labelled. The n+1 points at infinity sit on a quarter circle centred on the grid centre (radius > half-diagonal), at angle atan(m) for slope m: vertical (90°) above the grid, centred; horizontal (0°) right of the grid, centred; slope 1 (45°) towards the top-right corner; slopes 2..n−1 between slope 1 and vertical. |
+| F1 | Initial view | n² affine points in a grid, (0, 0) at the bottom-left. Every point, affine or at infinity, is shown as its icon (V2). The n+1 points at infinity sit on a quarter circle centred on the grid centre (radius > half-diagonal), at angle atan(m) for slope m: vertical (90°) above the grid, centred; horizontal (0°) right of the grid, centred; slope 1 (45°) towards the top-right corner; slopes 2..n−1 between slope 1 and vertical. |
 | F2 | Point selection (left-click) | Highlights the clicked point (affine or at infinity) and shows the n+1 lines through it. Clicking it again, or on empty space, clears the selection. |
 | F3 | Line display | A line is drawn through its n affine points, wrapping around the grid edges mod n, and joined to its point at infinity on the arc. The line at infinity is drawn along the arc. |
 | F4 | Line toggles (1..n+1) | Each key toggles the n lines through one point at infinity. The key belongs to that point: after a transformation the lines follow it, and the key still controls it wherever it sits, on the arc or (after F8) on the grid. The n+1 key points always form one line, the image of the original line at infinity; a key toggles the n lines through its point other than that one. Initial order by angle: 1 = horizontal, 2 = slope 1, 3..n = slopes 2..n−1, n+1 = vertical. Combines with the selection. |
@@ -54,14 +54,14 @@ possible arrangement of the grid and arc.
 |---|---|---|
 | M1 | Axioms | n²+n+1 points and lines, n+1 points per line, two lines meet in exactly one point. |
 | M2 | Computed lines | Every displayed line is computed from the model, never drawn by hand. |
-| M3 | Collineations | Transformations send lines to lines; after each one, the display matches the transformed model. |
+| M3 | Collineations | Transformations send lines to lines; after each one, the display matches the model under the current placement (the model itself never changes). |
 | M4 | Generation | r, s, t and p together generate the full collineation group PGL(3, n), of order n³(n³−1)(n²−1) (372,000 for n = 5): every arrangement of the points in the grid and arc slots that keeps lines as lines is reachable. s, t, p alone already suffice; r is kept because it is the most readable move. |
 
 ### Visual
 | ID | Name | Description |
 |---|---|---|
 | V1 | Direction colours | Each point at infinity has its own colour, used for its lines; the colour follows the point wherever it goes, including onto the grid (F8). |
-| V2 | Labels | Labels always face the camera. |
+| V2 | Icons | Each point has its own icon (a pictogram), fixed for the whole session: the icon identifies the point and follows it through every transformation, so the user sees where each point goes. n²+n+1 distinct icons are needed (31 for n = 5, 57 for n = 7). Icons always face the camera. |
 | V3 | Help | A small on-screen help line lists the keys. |
 
 ### Technical
@@ -77,14 +77,26 @@ possible arrangement of the grid and arc.
 |---|---|
 | Model | Projective plane: points, lines, directions, the affine grid, homogeneous coordinates (x : y : z), transformations as point permutations. Pure Python, no Manim. |
 | View state | What is shown: selected point, toggled points at infinity, current positions. Plain data. |
-| Renderer | Builds mobjects from model + view state: points, labels, arc, lines. Animates between two states. |
+| Renderer | Builds mobjects from model + view state: points (icons), arc, lines. Animates between two states. |
 | Controller | The scene: receives key and mouse events, updates view state, asks the renderer to animate. |
 
-Event flow:
+```mermaid
+flowchart LR
+    user([User]) -- "key / mouse" --> ctrl
 
-```
-input event → Controller → new ViewState (+ model transform)
-            → Renderer animates old → new
+    subgraph scene["Manim scene (OpenGL window)"]
+        ctrl["Controller<br/>on_key_press · on_mouse_press<br/>hit-testing"]
+        rend["Renderer<br/>icons · arc · lines<br/>animates old → new"]
+    end
+
+    model["Model (pure Python)<br/>points · lines · slots<br/>r · s · t · p as permutations"]
+    vs["ViewState (plain data)<br/>placement slot ↔ id<br/>selection · toggles"]
+
+    ctrl -- "get transformation" --> model
+    ctrl -- "new ViewState" --> vs
+    vs -- "old + new" --> rend
+    rend -- "lines through points" --> model
+    rend -- "self.play(...)" --> screen([Screen])
 ```
 
 - Points are identified by a fixed id. Transformations move ids to new
@@ -108,6 +120,10 @@ input event → Controller → new ViewState (+ model transform)
 - Risk: by default Manim CE binds `r` (camera reset) and `q` (quit) in
   `on_key_press`. Our override must handle `r` before falling back to the
   default, and keep `q` for quit.
+- By default a left-button drag rotates the camera (`on_mouse_drag`), which
+  would tilt the flat view and break hit-testing in scene coordinates. The
+  scene overrides `on_mouse_drag` to do nothing. `interactive_embed()`
+  needs IPython.
 - Animations triggered from events run through `self.play(...)` inside the
   handler.
 
@@ -118,7 +134,7 @@ input event → Controller → new ViewState (+ model transform)
    that the plane builds with the right counts (M1).
 2. Model: affine grid, directions, roll, shear, transpose and projective
    swap as permutations; tests.
-3. Static view: grid, arc of points at infinity, labels, colours (F1).
+3. Static view: grid, arc of points at infinity, icons, colours (F1, V2).
 4. Mouse selection and lines through a point (F2, F3).
 5. Line toggles (F4).
 6. Roll (F5), then shear (F6), then transpose (F7), then reset (F9).
