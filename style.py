@@ -79,7 +79,7 @@ def position(slot: Slot, order: int) -> tuple[float, float]:
     """The slot's (x, y) position, centred on the grid centre.
 
     Grid slot (x, y) is x columns right and y rows up from the bottom-left.
-    Arc slots sit on a quarter circle around the grid centre, at arc_angle.
+    Arc slots sit on an arc around the grid centre, at arc_angle.
     """
     match slot:
         case GridSlot(x, y):
@@ -115,11 +115,6 @@ class Piece:
     arrow: bool = False  # an arrowhead at the last point
 
 
-def is_arc_line(layout: GridLayout, line) -> bool:
-    """True for the line made only of arc points: it is drawn as the arc."""
-    return all(isinstance(layout.slot_of(p), ArcSlot) for p in line)
-
-
 def line_path(layout: GridLayout, line) -> list[Piece]:
     """The pieces a line is drawn with, in grid spacings.
 
@@ -127,10 +122,9 @@ def line_path(layout: GridLayout, line) -> list[Piece]:
     that leaves the grid through the top (or bottom) edge continues from the
     opposite edge, as on a torus: the piece up to the edge it leaves by
     ends with an arrowhead, and the next piece starts from the edge it
-    comes back in by. A
-    last piece curves from the line's grid point nearest the arc to its
-    point there. The line made only of arc points has no pieces: see
-    is_arc_line.
+    comes back in by. A last piece curves from the line's grid point
+    nearest the arc to its point there. The line made only of arc points
+    has no pieces: it is drawn as the arc itself.
     """
     n = layout.order
     slots = [layout.slot_of(p) for p in line]

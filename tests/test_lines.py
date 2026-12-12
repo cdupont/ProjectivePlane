@@ -5,7 +5,7 @@ import math
 import pytest
 
 from layout import ArcSlot, GridSlot, build
-from style import ARROW_TIP, arrowhead, drawn_slope, is_arc_line, line_path, position
+from style import ARROW_TIP, arrowhead, drawn_slope, line_path, position
 
 ORDERS = [2, 3, 5, 7]
 
@@ -25,7 +25,7 @@ def test_every_line_passes_through_its_points(n):
     plane, moved = layouts(n)
     for layout in moved:
         for line in plane.lines:
-            if is_arc_line(layout, line):
+            if line == frozenset(layout.arc):
                 continue
             drawn = vertices(line_path(layout, line))
             for p in line:
@@ -37,9 +37,8 @@ def test_every_line_passes_through_its_points(n):
 def test_exactly_one_line_is_drawn_as_the_arc(n):
     plane, moved = layouts(n)
     for layout in moved:
-        arc_lines = [line for line in plane.lines if is_arc_line(layout, line)]
+        arc_lines = [line for line in plane.lines if line_path(layout, line) == []]
         assert arc_lines == [frozenset(layout.arc)]
-        assert line_path(layout, arc_lines[0]) == []
 
 
 @pytest.mark.parametrize("n", ORDERS)

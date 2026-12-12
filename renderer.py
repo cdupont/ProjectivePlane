@@ -10,7 +10,7 @@ from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 
 from layout import GridLayout
 from plane import Line, Point, ProjectivePlane
-from style import arc_radius, arc_span, arrowhead, colours, icon, is_arc_line, line_path, position
+from style import arc_radius, arc_span, arrowhead, colours, icon, line_path, position
 from view_state import ViewState
 
 FONT = "DejaVu Sans"  # the font the icons were checked against
@@ -66,10 +66,11 @@ class Renderer:
     def line(self, line: Line, layout: GridLayout) -> VMobject:
         """A line as drawn in this layout, in its colour."""
         colour = self.line_colour(line)
-        if is_arc_line(layout, line):
+        pieces = line_path(layout, line)
+        if not pieces:  # the line made of the arc's points
             return self._arc(colour, stroke_width=LINE_WIDTH)
         group = VGroup()
-        for piece in line_path(layout, line):
+        for piece in pieces:
             mob = Polyline(color=colour, stroke_width=LINE_WIDTH)
             mob.set_points_as_corners([self.to_scene(xy) for xy in piece.points])
             group.add(mob)
