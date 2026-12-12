@@ -20,3 +20,7 @@ class ProjectivePlane:
     def points(self) -> range:
         """Point ids 0 .. order² + order."""
         return range(self.order**2 + self.order + 1)
+
+    def lines_through(self, point: Point) -> tuple[Line, ...]:
+        """The order + 1 lines that contain the point."""
+        return tuple(line for line in self.lines if point in line)
