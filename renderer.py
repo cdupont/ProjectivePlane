@@ -3,16 +3,14 @@
 Animation comes later; for now views are swapped instantly.
 """
 
-import math
-
 import numpy as np
-from manim import GREY, WHITE, YELLOW, Arc, Circle, DashedVMobject, Mobject, Text, VGroup, VMobject, config
+from manim import GREY, WHITE, YELLOW, Arc, Circle, Mobject, Polygon, Text, VGroup, VMobject, config
 
 from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 
 from layout import GridLayout
 from plane import Line, Point, ProjectivePlane
-from style import arc_radius, arc_span, colours, icon, is_arc_line, line_path, position
+from style import arc_radius, arc_span, arrowhead, colours, icon, is_arc_line, line_path, position
 from view_state import ViewState
 
 FONT = "DejaVu Sans"  # the font the icons were checked against
@@ -24,7 +22,6 @@ ICON_SIZE = 0.55  # an icon's largest side, in grid spacings
 ARC_COLOUR = GREY
 KEY_LINE_COLOUR = GREY  # the line made of the key points
 LINE_WIDTH = 4
-DASHES_PER_SPACING = 5  # how many dashes a dashed piece one grid spacing long has
 RING_COLOUR = YELLOW  # around the selected point
 RING_SIZE = 0.8  # the ring's diameter, in grid spacings
 
@@ -75,11 +72,10 @@ class Renderer:
         for piece in line_path(layout, line):
             mob = Polyline(color=colour, stroke_width=LINE_WIDTH)
             mob.set_points_as_corners([self.to_scene(xy) for xy in piece.points])
-            if piece.dashed:
-                (ax, ay), (bx, by) = piece.points[0], piece.points[-1]
-                dashes = max(2, round(DASHES_PER_SPACING * math.hypot(bx - ax, by - ay)))
-                mob = DashedVMobject(mob, num_dashes=dashes)
             group.add(mob)
+            if piece.arrow:
+                head = [self.to_scene(xy) for xy in arrowhead(*piece.points[-2:])]
+                group.add(Polygon(*head, color=colour, fill_opacity=1, stroke_width=1))
         return group
 
     def line_colour(self, line: Line) -> str:

@@ -102,13 +102,17 @@ def positions(layout: GridLayout) -> dict[Point, tuple[float, float]]:
 
 Polyline = list[tuple[float, float]]
 
+# the length of an arrowhead where a line wraps, in grid spacings
+ARROW_TIP = 0.25
+
 
 @dataclass(frozen=True)
 class Piece:
-    """Part of a drawn line. Dashed where the line wraps around the grid."""
+    """Part of a drawn line. Where the line wraps around the grid, the step
+    up to the edge ends with an arrowhead."""
 
     points: Polyline
-    dashed: bool = False
+    arrow: bool = False  # an arrowhead at the last point
 
 
 def is_arc_line(layout: GridLayout, line) -> bool:
@@ -121,8 +125,9 @@ def line_path(layout: GridLayout, line) -> list[Piece]:
 
     The grid part runs through the line's points one step at a time. A step
     that leaves the grid through the top (or bottom) edge continues from the
-    opposite edge, as on a torus: it is drawn as two dashed pieces, one up
-    to the edge it leaves by and one from the edge it comes back in by. A
+    opposite edge, as on a torus: the piece up to the edge it leaves by
+    ends with an arrowhead, and the next piece starts from the edge it
+    comes back in by. A
     last piece curves from the line's grid point nearest the arc to its
     point there. The line made only of arc points has no pieces: see
     is_arc_line.
@@ -155,22 +160,33 @@ def line_path(layout: GridLayout, line) -> list[Piece]:
                 target %= n
                 if len(solid) > 1:
                     pieces.append(Piece(solid))
-                pieces.append(Piece([(x, y), (x + t, exit_y)], dashed=True))
-                pieces.append(Piece([(x + t, enter_y), (x + 1, target)], dashed=True))
-                solid = [(x + 1, target)]
+                pieces.append(Piece([(x, y), (x + t, exit_y)], arrow=True))
+                solid = [(x + t, enter_y), (x + 1, target)]
             y = target
         if len(solid) > 1:
             pieces.append(Piece(solid))
 
     half = (n - 1) / 2
     centred = [
-        Piece([(x - half, y - half) for x, y in piece.points], piece.dashed) for piece in pieces
+        Piece([(x - half, y - half) for x, y in piece.points], piece.arrow) for piece in pieces
     ]
     direction = (0.0, 1.0) if arc.slope is None else (1.0, float(drawn_slope(arc.slope, n)))
     arc_xy = position(arc, n)
     grid_xy = [position(s, n) for s in grid]
     nearest = min(grid_xy, key=lambda p: math.dist(p, arc_xy))
     return centred + [Piece(join(nearest, direction, arc_xy))]
+
+
+def arrowhead(start: tuple[float, float], end: tuple[float, float]) -> Polyline:
+    """The triangle of an arrowhead at `end`, pointing from start to end.
+
+    Its tip is at `end` and it is ARROW_TIP long, along the line.
+    """
+    length = math.dist(start, end)
+    ux, uy = (end[0] - start[0]) / length, (end[1] - start[1]) / length
+    base = (end[0] - ARROW_TIP * ux, end[1] - ARROW_TIP * uy)
+    half = ARROW_TIP * 0.45  # half the base's width
+    return [end, (base[0] - half * uy, base[1] + half * ux), (base[0] + half * uy, base[1] - half * ux)]
 
 
 JOIN_SAMPLES = 24  # points along the curve joining a line to the arc

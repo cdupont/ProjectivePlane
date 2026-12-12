@@ -5,7 +5,7 @@ import math
 import pytest
 
 from layout import ArcSlot, GridSlot, build
-from style import drawn_slope, is_arc_line, line_path, position
+from style import ARROW_TIP, arrowhead, drawn_slope, is_arc_line, line_path, position
 
 ORDERS = [2, 3, 5, 7]
 
@@ -99,7 +99,7 @@ def test_drawn_slope():
 
 
 @pytest.mark.parametrize("n", ORDERS)
-def test_wraps_are_dashed_up_to_the_edge(n):
+def test_wraps_end_with_an_arrow_at_the_edge(n):
     plane, moved = layouts(n)
     edge = n / 2
     on_edge = lambda xy: math.isclose(abs(xy[1]), edge)
@@ -108,26 +108,38 @@ def test_wraps_are_dashed_up_to_the_edge(n):
             *grid_pieces, join_piece = line_path(layout, line) or [None]
             if join_piece is None:
                 continue
-            assert not join_piece.dashed
-            grid = {(round(x, 9), round(y, 9)) for x, y in
-                    (position(layout.slot_of(p), n) for p in line
-                     if isinstance(layout.slot_of(p), GridSlot))}
-            for piece in grid_pieces:
-                ends = [piece.points[0], piece.points[-1]]
-                if piece.dashed:
-                    # one end on the top or bottom edge, the other on a point of the line
-                    assert sum(map(on_edge, ends)) == 1
-                    other = next(e for e in ends if not on_edge(e))
-                    assert (round(other[0], 9), round(other[1], 9)) in grid
-                else:
-                    assert not any(on_edge(xy) for xy in piece.points)
-            # dashed pieces come in pairs: leaving the grid, then coming back
-            assert sum(piece.dashed for piece in grid_pieces) % 2 == 0
+            assert not join_piece.arrow
+            for i, piece in enumerate(grid_pieces):
+                first, last = piece.points[0], piece.points[-1]
+                if piece.arrow and on_edge(last):
+                    # leaving: from a point of the line up to the top or bottom edge...
+                    assert not on_edge(first)
+                    # ...then the line comes back in from the opposite edge, in the same direction
+                    nxt = grid_pieces[i + 1].points
+                    assert not grid_pieces[i + 1].arrow
+                    assert on_edge(nxt[0]) and math.isclose(nxt[0][1], -last[1])
+                    assert math.isclose(direction_of(*piece.points[-2:]), direction_of(nxt[0], nxt[1]))
+                elif not piece.arrow:
+                    # only a piece coming back in may touch an edge, at its start
+                    assert not any(on_edge(xy) for xy in piece.points[1:])
 
 
-def test_a_wrapping_line_has_dashes():
+def test_a_wrapping_line_has_an_arrow():
     plane, layout = build(5)
     # slope 2 through (0, 0): (1, 2), (2, 4), then wraps to (3, 1)
     line = next(l for l in plane.lines
                 if {layout.point_at(GridSlot(0, 0)), layout.point_at(GridSlot(2, 4))} <= l)
-    assert [p.dashed for p in line_path(layout, line)].count(True) >= 2
+    assert [p.arrow for p in line_path(layout, line)].count(True) >= 1
+
+
+def test_arrowhead_points_along_the_line():
+    start, end = (0.0, 0.0), (1.0, 2.0)
+    tip, left, right = arrowhead(start, end)
+    assert tip == end
+    base = ((left[0] + right[0]) / 2, (left[1] + right[1]) / 2)
+    # the base's middle is on the line, one arrowhead back from the tip
+    assert math.isclose(math.dist(base, tip), ARROW_TIP)
+    assert math.isclose(direction_of(base, tip), direction_of(start, end))
+    # and the base is square to the line
+    bx, by = right[0] - left[0], right[1] - left[1]
+    assert math.isclose(bx * (end[0] - start[0]) + by * (end[1] - start[1]), 0, abs_tol=1e-12)
