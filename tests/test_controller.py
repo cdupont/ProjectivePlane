@@ -83,7 +83,7 @@ def test_key_order_for_order_5():
 
 
 def test_move_keys():
-    assert MOVES == {"r": GridLayout.roll, "s": GridLayout.shear}
+    assert MOVES == {"r": GridLayout.roll, "s": GridLayout.shear, "t": GridLayout.transpose}
 
 
 @pytest.mark.parametrize("n", ORDERS)
@@ -113,3 +113,14 @@ def test_shear_moves_the_arc_and_keeps_the_keys(n):
     assert sheared.selected == {key}
     # its key still selects it: keys belong to points, not slots
     assert key_point(keys, str(n + 1)) == key
+
+
+@pytest.mark.parametrize("n", ORDERS)
+def test_transpose_twice_is_the_start(n):
+    _, layout = build(n)
+    point = layout.point_at(GridSlot(1, 0))
+    state = click(ViewState.initial(layout), point)
+    once = move(state, MOVES["t"])
+    assert once.layout.slot_of(point) == GridSlot(0, 1)
+    assert once.selected == {point}
+    assert move(once, MOVES["t"]) == state

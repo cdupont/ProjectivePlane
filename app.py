@@ -76,8 +76,8 @@ class PlaneExplorer(Scene):
         self.show(click(self.state, point, add=bool(modifiers & key.MOD_SHIFT)))
 
     def on_key_press(self, symbol, modifiers):
-        """A number key selects its key point; r and s move the points (see
-        MOVES); other keys keep Manim's meaning (q quits)."""
+        """A number key selects its key point; r, s and t move the points
+        (see MOVES); other keys keep Manim's meaning (q quits)."""
         char = chr(symbol) if symbol < 0x110000 else ""
         point = key_point(self.key_points, char)
         if char in MOVES:
