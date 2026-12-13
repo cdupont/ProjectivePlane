@@ -75,6 +75,15 @@ def arc_span(order: int) -> tuple[float, float]:
     return min(arc_angle(m, order) for m in range(order)), math.pi / 2
 
 
+def travel_angle(start: Slot, end: Slot, order: int) -> float:
+    """How far, in radians, a point turns around the grid centre moving
+    from start to end: along the arc between two arc slots (positive is
+    anticlockwise), 0 otherwise, for a straight move."""
+    if isinstance(start, ArcSlot) and isinstance(end, ArcSlot):
+        return arc_angle(end.slope, order) - arc_angle(start.slope, order)
+    return 0.0
+
+
 def position(slot: Slot, order: int) -> tuple[float, float]:
     """The slot's (x, y) position, centred on the grid centre.
 

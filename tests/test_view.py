@@ -1,6 +1,9 @@
 """The static view: icons in place, coloured, inside the frame."""
 
+import math
+
 import numpy as np
+from manim.utils.paths import path_along_arc
 import pytest
 from manim import WHITE, ManimColor, config
 
@@ -8,7 +11,7 @@ from controller import key_points
 from layout import GridSlot, build
 from view import KEY_LINE_COLOUR, View
 from view_state import ViewState
-from style import COLOURS, position
+from style import COLOURS, position, travel_angle
 
 ORDERS = [2, 5, 7]
 
@@ -105,6 +108,21 @@ def test_targets_follow_the_layout(view):
     # roll leaves the arc where it is
     for point in layout.arc:
         assert np.allclose(targets[point], drawing.icons[point].get_center())
+
+
+def test_points_at_infinity_travel_along_the_arc(view):
+    layout, drawing = view
+    sheared = layout.shear()
+    centre = drawing.to_scene((0, 0))
+    radius = np.linalg.norm(drawing.targets(layout)[layout.arc[0]] - centre)
+    for point in layout.arc:
+        start, end = drawing.targets(layout)[point], drawing.targets(sheared)[point]
+        angle = travel_angle(layout.slot_of(point), sheared.slot_of(point), layout.order)
+        halfway = path_along_arc(angle)(np.array([start]), np.array([end]), 0.5)[0]
+        # halfway through its move, a point at infinity is still on the arc's circle
+        assert math.isclose(np.linalg.norm(halfway - centre), radius, rel_tol=1e-9)
+    # only the icons that move are animated: shear keeps the left column and vertical
+    assert len(drawing.moves(layout, sheared)) == len(layout.slots()) - layout.order - 1
 
 
 def test_line_colours(view):

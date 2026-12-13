@@ -19,6 +19,7 @@ PICK_RADIUS = 0.45
 # the key for each transformation of the layout
 MOVES: dict[str, Callable[[GridLayout], GridLayout]] = {
     "r": GridLayout.roll,
+    "s": GridLayout.shear,
 }
 
 

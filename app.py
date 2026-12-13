@@ -5,7 +5,6 @@ Run with: manim --renderer=opengl -p app.py PlaneExplorer
 
 import os
 
-import numpy as np
 from manim import FadeIn, FadeOut, RendererType, Scene, VGroup, config
 from manim.data_structures import MethodWithArgs
 from pyglet.window import key
@@ -44,15 +43,10 @@ class PlaneExplorer(Scene):
 
     def transform(self, transformation) -> None:
         """Move every point as the transformation says, animated: the lines
-        fade out while the icons glide to their new places, then the
-        lines of the new layout fade in."""
+        fade out while the icons glide to their new places (along the arc,
+        for points at infinity), then the lines of the new layout fade in."""
         state = move(self.state, transformation)
-        targets = self.view.targets(state.layout)
-        moves = [
-            icon.animate.move_to(targets[point])
-            for point, icon in self.view.icons.items()
-            if not np.allclose(icon.get_center(), targets[point])
-        ]
+        moves = self.view.moves(self.state.layout, state.layout)
         if self.overlay.submobjects:
             moves.append(FadeOut(self.overlay))
         if moves:
@@ -82,8 +76,8 @@ class PlaneExplorer(Scene):
         self.show(click(self.state, point, add=bool(modifiers & key.MOD_SHIFT)))
 
     def on_key_press(self, symbol, modifiers):
-        """A number key selects its key point; r rolls the grid; other keys
-        keep Manim's meaning (q quits)."""
+        """A number key selects its key point; r and s move the points (see
+        MOVES); other keys keep Manim's meaning (q quits)."""
         char = chr(symbol) if symbol < 0x110000 else ""
         point = key_point(self.key_points, char)
         if char in MOVES:

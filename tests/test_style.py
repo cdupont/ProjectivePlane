@@ -6,7 +6,7 @@ import pytest
 
 from controller import key_points
 from layout import ArcSlot, GridSlot, build
-from style import COLOURS, ICONS, arc_angle, arc_radius, arc_span, drawn_slope, colours, icon, position, positions
+from style import COLOURS, ICONS, arc_angle, arc_radius, arc_span, colours, drawn_slope, icon, position, positions, travel_angle
 
 ORDERS = [2, 3, 5, 7]
 DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -84,3 +84,13 @@ def test_positions_are_distinct(n):
     pos = positions(layout)
     assert sorted(pos) == list(range(n * n + n + 1))  # one position per point
     assert len(set(pos.values())) == len(pos)
+
+
+def test_travel_angle():
+    n = 5
+    # along the arc: from slope 2 (above horizontal) to slope 3 (drawn -2, below), clockwise
+    assert math.isclose(travel_angle(ArcSlot(2), ArcSlot(3), n), -2 * math.atan(2))
+    assert math.isclose(travel_angle(ArcSlot(0), ArcSlot(None), n), math.pi / 2)
+    # into or out of the grid, or within it: straight
+    assert travel_angle(GridSlot(0, 0), ArcSlot(1), n) == 0
+    assert travel_angle(GridSlot(0, 0), GridSlot(0, 1), n) == 0

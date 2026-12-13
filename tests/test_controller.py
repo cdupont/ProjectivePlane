@@ -82,8 +82,8 @@ def test_key_order_for_order_5():
     assert [layout.slot_of(p).slope for p in key_points(layout)] == [None, 2, 1, 0, 4, 3]
 
 
-def test_r_rolls():
-    assert MOVES == {"r": GridLayout.roll}
+def test_move_keys():
+    assert MOVES == {"r": GridLayout.roll, "s": GridLayout.shear}
 
 
 @pytest.mark.parametrize("n", ORDERS)
@@ -98,3 +98,18 @@ def test_move_keeps_the_selection(n):
     for _ in range(n - 1):
         rolled = move(rolled, MOVES["r"])
     assert rolled == state  # n rolls return to the start
+
+
+@pytest.mark.parametrize("n", ORDERS)
+def test_shear_moves_the_arc_and_keeps_the_keys(n):
+    _, layout = build(n)
+    keys = key_points(layout)
+    key = keys[-1]  # the bottom point at infinity
+    state = click(ViewState.initial(layout), key)
+    sheared = move(state, MOVES["s"])
+    # the selected point at infinity moved one slope on, and is still selected
+    m = layout.slot_of(key).slope
+    assert sheared.layout.slot_of(key) == ArcSlot((m + 1) % n)
+    assert sheared.selected == {key}
+    # its key still selects it: keys belong to points, not slots
+    assert key_point(keys, str(n + 1)) == key

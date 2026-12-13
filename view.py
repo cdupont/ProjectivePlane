@@ -11,7 +11,7 @@ from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 
 from layout import GridLayout
 from plane import Line, Point, ProjectivePlane
-from style import arc_radius, arc_span, arrowhead, colours, icon, lead_in, line_path, position
+from style import arc_radius, arc_span, arrowhead, colours, icon, lead_in, line_path, position, travel_angle
 from view_state import ViewState
 
 FONT = "DejaVu Sans"  # the font the icons were checked against
@@ -52,6 +52,19 @@ class View:
     def targets(self, layout: GridLayout) -> dict[Point, np.ndarray]:
         """Where each point's icon belongs in this layout, in the scene."""
         return {layout.point_at(slot): self.to_scene(position(slot, self.order)) for slot in layout.slots()}
+
+    def moves(self, old: GridLayout, new: GridLayout) -> list:
+        """The animations taking every icon that moves from its place in
+        the old layout to its place in the new one: points at infinity that
+        stay at infinity travel along the arc, the others in a straight
+        line."""
+        targets = self.targets(new)
+        return [
+            icon.animate(path_arc=travel_angle(old.slot_of(point), new.slot_of(point), self.order))
+            .move_to(targets[point])
+            for point, icon in self.icons.items()
+            if old.slot_of(point) != new.slot_of(point)
+        ]
 
     def mobject(self) -> VGroup:
         """Everything to add to the scene; the arc is behind the icons."""
