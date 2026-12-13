@@ -39,11 +39,19 @@ def pick(layout: GridLayout, xy: tuple[float, float]) -> Point | None:
     return layout.point_at(slot)
 
 
-def click(state: ViewState, point: Point | None) -> ViewState:
-    """Select the clicked point; clicking it again, or empty space, clears."""
-    if point is None or point == state.selected:
-        return replace(state, selected=None)
-    return replace(state, selected=point)
+def click(state: ViewState, point: Point | None, add: bool = False) -> ViewState:
+    """Select the clicked point (or the one a key chooses).
+
+    On its own, a click selects just that point; clicking the only
+    selected point again, or empty space, clears. With add (Shift held),
+    it adds the point to the selection, or takes it out if it is in;
+    empty space then changes nothing.
+    """
+    if add:
+        return state if point is None else replace(state, selected=state.selected ^ {point})
+    if point is None or state.selected == {point}:
+        return replace(state, selected=frozenset())
+    return replace(state, selected=frozenset({point}))
 
 
 def key_point(key_points: tuple[Point, ...], char: str) -> Point | None:

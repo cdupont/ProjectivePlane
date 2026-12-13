@@ -84,4 +84,4 @@ def test_initial_view_state(n):
     _, layout = build(n)
     state = ViewState.initial(layout)
     assert state.layout is layout
-    assert state.selected is None
+    assert state.selected == frozenset()

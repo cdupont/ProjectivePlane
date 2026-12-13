@@ -47,11 +47,23 @@ def test_click():
     _, layout = build(3)
     state = ViewState.initial(layout)
     selected = click(state, 4)
-    assert selected.selected == 4
-    assert click(selected, 7).selected == 7  # another point
-    assert click(selected, 4).selected is None  # the same point again
-    assert click(selected, None).selected is None  # empty space
+    assert selected.selected == {4}
+    assert click(selected, 7).selected == {7}  # another point
+    assert click(selected, 4).selected == set()  # the same point again
+    assert click(selected, None).selected == set()  # empty space
     assert click(state, None) == state
+
+
+def test_shift_click_adds_and_removes():
+    _, layout = build(3)
+    state = click(ViewState.initial(layout), 4)
+    both = click(state, 7, add=True)
+    assert both.selected == {4, 7}
+    assert click(both, 4, add=True).selected == {7}  # taken out again
+    assert click(both, None, add=True) == both  # empty space: no change
+    # without Shift, a click goes back to a single point, or clears
+    assert click(both, 7).selected == {7}
+    assert click(both, None).selected == set()
 
 
 @pytest.mark.parametrize("n", ORDERS)

@@ -77,10 +77,22 @@ def test_selection_draws_the_lines_through_the_point(view):
     layout, drawing = view
     n = layout.order
     for point in (layout.point_at(GridSlot(0, 0)), key_points(layout)[0]):  # clicked, or by its key
-        group = drawing.selection(ViewState(layout=layout, selected=point))
+        group = drawing.selection(ViewState(layout=layout, selected=frozenset({point})))
         *lines, ring = group
         assert len(lines) == n + 1
         assert np.allclose(ring.get_center(), drawing.icons[point].get_center())
+
+
+def test_selection_of_two_points(view):
+    layout, drawing = view
+    n = layout.order
+    a, b = layout.point_at(GridSlot(0, 0)), layout.point_at(GridSlot(1, 1))
+    group = drawing.selection(ViewState(layout=layout, selected=frozenset({a, b})))
+    # the two points share one line, drawn once; a ring around each
+    *lines, ring_a, ring_b = group
+    assert len(lines) == 2 * (n + 1) - 1
+    centres = {tuple(np.round(r.get_center(), 6)) for r in (ring_a, ring_b)}
+    assert centres == {tuple(np.round(drawing.icons[p].get_center(), 6)) for p in (a, b)}
 
 
 def test_line_colours(view):
@@ -102,7 +114,7 @@ def test_selection_builds_with_the_opengl_renderer():
         plane, layout = build(5)
         drawing = View(plane, layout, key_points(layout))
         point = layout.point_at(GridSlot(1, 2))
-        group = drawing.selection(ViewState(layout=layout, selected=point))
+        group = drawing.selection(ViewState(layout=layout, selected=frozenset({point})))
         assert len(group) == 5 + 1 + 1  # the lines and the ring
     finally:
         config.renderer = previous

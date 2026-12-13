@@ -23,7 +23,7 @@ ARC_COLOUR = GREY
 KEY_LINE_COLOUR = GREY  # the line made of the key points
 LINE_WIDTH = 4
 DOT_RADIUS = 0.025  # the dots leading a wrapped line back in, in grid spacings
-RING_COLOUR = YELLOW  # around the selected point
+RING_COLOUR = YELLOW  # around each selected point
 RING_SIZE = 0.8  # the ring's diameter, in grid spacings
 
 
@@ -56,13 +56,14 @@ class View:
         return VGroup(self.arc, *self.icons.values())
 
     def selection(self, state: ViewState) -> VGroup:
-        """The selected point's ring and the lines through it; empty if none."""
-        if state.selected is None:
-            return VGroup()
-        ring = Circle(radius=RING_SIZE * self.scale / 2, color=RING_COLOUR, stroke_width=3)
-        ring.move_to(self.icons[state.selected].get_center())
-        lines = [self.line(line, state.layout) for line in self.plane.lines_through(state.selected)]
-        return VGroup(*lines, ring)
+        """The lines through the selected points, each drawn once, then a
+        ring around each selected point; empty if none."""
+        lines = {line for point in state.selected for line in self.plane.lines_through(point)}
+        rings = []
+        for point in sorted(state.selected):
+            ring = Circle(radius=RING_SIZE * self.scale / 2, color=RING_COLOUR, stroke_width=3)
+            rings.append(ring.move_to(self.icons[point].get_center()))
+        return VGroup(*(self.line(line, state.layout) for line in sorted(lines, key=sorted)), *rings)
 
     def line(self, line: Line, layout: GridLayout) -> VMobject:
         """A line as drawn in this layout, in its colour."""
