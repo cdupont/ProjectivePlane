@@ -5,6 +5,7 @@ here, so they stay testable without a window.
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import replace
 
 from layout import ArcSlot, GridLayout
@@ -14,6 +15,11 @@ from view_state import ViewState
 
 # how close a click must be to a point to pick it, in grid spacings
 PICK_RADIUS = 0.45
+
+# the key for each transformation of the layout
+MOVES: dict[str, Callable[[GridLayout], GridLayout]] = {
+    "r": GridLayout.roll,
+}
 
 
 def key_points(layout: GridLayout) -> tuple[Point, ...]:
@@ -52,6 +58,12 @@ def click(state: ViewState, point: Point | None, add: bool = False) -> ViewState
     if point is None or state.selected == {point}:
         return replace(state, selected=frozenset())
     return replace(state, selected=frozenset({point}))
+
+
+def move(state: ViewState, transformation: Callable[[GridLayout], GridLayout]) -> ViewState:
+    """Transform the layout. The selection is kept: it is made of points,
+    which move with the layout, so their rings and lines follow them."""
+    return replace(state, layout=transformation(state.layout))
 
 
 def key_point(key_points: tuple[Point, ...], char: str) -> Point | None:

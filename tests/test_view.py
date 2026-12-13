@@ -95,6 +95,18 @@ def test_selection_of_two_points(view):
     assert centres == {tuple(np.round(drawing.icons[p].get_center(), 6)) for p in (a, b)}
 
 
+def test_targets_follow_the_layout(view):
+    layout, drawing = view
+    rolled = layout.roll()
+    targets = drawing.targets(rolled)
+    for slot in rolled.slots():
+        point = rolled.point_at(slot)
+        assert np.allclose(targets[point], drawing.to_scene(position(slot, layout.order)))
+    # roll leaves the arc where it is
+    for point in layout.arc:
+        assert np.allclose(targets[point], drawing.icons[point].get_center())
+
+
 def test_line_colours(view):
     layout, drawing = view
     key_line = frozenset(layout.arc)

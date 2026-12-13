@@ -5,16 +5,20 @@ Run with: manim --renderer=opengl -p app.py PlaneExplorer
 
 import os
 
-from manim import RendererType, Scene, VGroup, config
+import numpy as np
+from manim import FadeIn, FadeOut, RendererType, Scene, VGroup, config
+from manim.data_structures import MethodWithArgs
 from pyglet.window import key
 
-from controller import click, key_point, key_points, pick
+from controller import MOVES, click, key_point, key_points, move, pick
 from layout import build
 from view import View
 from view_state import ViewState
 
 # the plane's order; must be prime. PLANE_ORDER overrides it, e.g. to try n = 7
 ORDER = int(os.environ.get("PLANE_ORDER", 5))
+MOVE_TIME = 0.6  # seconds for the icons to reach their new places
+FADE_TIME = 0.25  # seconds for the lines to come back after a move
 
 
 class PlaneExplorer(Scene):
@@ -38,19 +42,56 @@ class PlaneExplorer(Scene):
         self.add(self.overlay)
         self.bring_to_front(*self.view.icons.values())  # lines go behind icons
 
+    def transform(self, transformation) -> None:
+        """Move every point as the transformation says, animated: the lines
+        fade out while the icons glide to their new places, then the
+        lines of the new layout fade in."""
+        state = move(self.state, transformation)
+        targets = self.view.targets(state.layout)
+        moves = [
+            icon.animate.move_to(targets[point])
+            for point, icon in self.view.icons.items()
+            if not np.allclose(icon.get_center(), targets[point])
+        ]
+        if self.overlay.submobjects:
+            moves.append(FadeOut(self.overlay))
+        if moves:
+            self.play(*moves, run_time=MOVE_TIME)
+        self.remove(self.overlay)
+        self.state = state
+        self.overlay = self.view.selection(state)
+        if self.overlay.submobjects:
+            self.play(FadeIn(self.overlay), run_time=FADE_TIME)
+        self.bring_to_front(*self.view.icons.values())
+
+    def soon(self, method, *args) -> None:
+        """Run method(*args) from the scene's main loop, after the current
+        event. Key and mouse events arrive while the window is handing out
+        its events; an animation played there hands out events itself, and
+        when it ends the window holds back the rest until a later frame, so
+        the next key seems to need pressing twice. Outside the live window,
+        run it now."""
+        if self.interactive_mode:
+            self.queue.put(MethodWithArgs(method, args, {}))
+        else:
+            method(*args)
+
     def select(self, point, modifiers) -> None:
         """What a click on a point, or its number key, does. Holding Shift
         adds to the selection instead of replacing it."""
         self.show(click(self.state, point, add=bool(modifiers & key.MOD_SHIFT)))
 
     def on_key_press(self, symbol, modifiers):
-        """A number key selects its key point; other keys keep Manim's
-        meaning (q quits)."""
-        point = key_point(self.key_points, chr(symbol)) if symbol < 0x110000 else None
-        if point is None:
-            super().on_key_press(symbol, modifiers)
-        else:
+        """A number key selects its key point; r rolls the grid; other keys
+        keep Manim's meaning (q quits)."""
+        char = chr(symbol) if symbol < 0x110000 else ""
+        point = key_point(self.key_points, char)
+        if char in MOVES:
+            self.soon(self.transform, MOVES[char])
+        elif point is not None:
             self.select(point, modifiers)
+        else:
+            super().on_key_press(symbol, modifiers)
 
     def on_mouse_press(self, point, button, modifiers):
         if button == "LEFT":

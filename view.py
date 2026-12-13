@@ -1,6 +1,7 @@
 """Builds the Manim objects for a view: icons, the arc, and the lines.
 
-Animation comes later; for now views are swapped instantly.
+The icons are made once and moved, never rebuilt, so each keeps its
+identity on screen; the scene animates them to their targets.
 """
 
 import numpy as np
@@ -44,12 +45,13 @@ class View:
         self._fit_to_frame(layout)
         self.colours = colours(key_points)
         self.icons: dict[Point, Mobject] = {}
-        for slot in layout.slots():
-            point = layout.point_at(slot)
-            mob = self._icon(point)
-            mob.move_to(self.to_scene(position(slot, self.order)))
-            self.icons[point] = mob
+        for point, target in self.targets(layout).items():
+            self.icons[point] = self._icon(point).move_to(target)
         self.arc = self._arc(ARC_COLOUR, stroke_width=2)
+
+    def targets(self, layout: GridLayout) -> dict[Point, np.ndarray]:
+        """Where each point's icon belongs in this layout, in the scene."""
+        return {layout.point_at(slot): self.to_scene(position(slot, self.order)) for slot in layout.slots()}
 
     def mobject(self) -> VGroup:
         """Everything to add to the scene; the arc is behind the icons."""

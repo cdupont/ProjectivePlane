@@ -1,9 +1,9 @@
-"""The controller: what keys and clicks select."""
+"""The controller: what keys and clicks select or move."""
 
 import pytest
 
-from controller import click, key_point, key_points, pick
-from layout import ArcSlot, GridSlot, build
+from controller import MOVES, click, key_point, key_points, move, pick
+from layout import ArcSlot, GridLayout, GridSlot, build
 from style import position
 from view_state import ViewState
 
@@ -80,3 +80,21 @@ def test_key_order_for_order_5():
     _, layout = build(5)
     # drawn slopes from the top: vertical, 2, 1, 0, -1 (slope 4), -2 (slope 3)
     assert [layout.slot_of(p).slope for p in key_points(layout)] == [None, 2, 1, 0, 4, 3]
+
+
+def test_r_rolls():
+    assert MOVES == {"r": GridLayout.roll}
+
+
+@pytest.mark.parametrize("n", ORDERS)
+def test_move_keeps_the_selection(n):
+    _, layout = build(n)
+    point = layout.point_at(GridSlot(0, 0))
+    state = click(ViewState.initial(layout), point)
+    rolled = move(state, MOVES["r"])
+    assert rolled.layout == layout.roll()
+    assert rolled.selected == {point}
+    assert rolled.layout.slot_of(point) == GridSlot(0, 1)
+    for _ in range(n - 1):
+        rolled = move(rolled, MOVES["r"])
+    assert rolled == state  # n rolls return to the start
