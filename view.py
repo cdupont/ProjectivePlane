@@ -10,7 +10,7 @@ from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 
 from layout import GridLayout
 from plane import Line, Point, ProjectivePlane
-from style import arc_radius, arc_span, colours, icon, lead_in, line_path, position
+from style import arc_radius, arc_span, arrowhead, colours, icon, lead_in, line_path, position
 from view_state import ViewState
 
 FONT = "DejaVu Sans"  # the font the icons were checked against
@@ -73,10 +73,10 @@ class View:
         group = VGroup()
         for piece in pieces:
             mob = PathMobject(color=colour, stroke_width=LINE_WIDTH)
-            mob.set_points_as_corners([self.to_scene(xy) for xy in piece.stroke()])
+            mob.set_points_as_corners([self.to_scene(xy) for xy in piece.points])
             group.add(mob)
             if piece.arrow:
-                head = [self.to_scene(xy) for xy in piece.head()]
+                head = [self.to_scene(xy) for xy in arrowhead(*piece.points[-2:])]
                 group.add(Polygon(*head, color=colour, fill_opacity=1, stroke_width=1))
             if piece.dots:
                 for xy in lead_in(*piece.points[:2]):

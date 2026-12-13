@@ -104,42 +104,23 @@ Polyline = list[tuple[float, float]]
 
 # the length of an arrowhead where a line wraps, in grid spacings
 ARROW_TIP = 0.25
-# how far short of the edge a wrapping line and its arrowhead stop, in grid spacings
-ARROW_GAP = ARROW_TIP / 3
 # the dots leading a wrapped line back in: how many, over an arrowhead's length
 LEAD_IN_DOTS = 3
-# how far inside the edge a wrapped line starts again, in grid spacings:
-# the dots, plus a dot's spacing before the edge
-COME_BACK = ARROW_TIP * (1 + 1 / LEAD_IN_DOTS)
+# how far from the edge a wrapping line stops, and starts again on the other
+# side, in grid spacings: room for its arrowhead, or its dots, and a dot's
+# spacing more
+EDGE_CLEARANCE = ARROW_TIP * (1 + 1 / LEAD_IN_DOTS)
 
 
 @dataclass(frozen=True)
 class Piece:
     """Part of a drawn line. Where the line wraps around the grid, the
-    piece that reaches the edge ends with an arrowhead, and the piece that
-    comes back in starts with a few dots."""
+    piece going out stops short of the edge and ends with an arrowhead,
+    and the piece coming back in starts with a few dots."""
 
     points: Polyline
-    arrow: bool = False  # an arrowhead at the last point
+    arrow: bool = False  # an arrowhead after the last point
     dots: bool = False  # dots leading in to the first point
-
-    def stroke(self) -> Polyline:
-        """The points the line itself is drawn through: all of them, except
-        that with an arrowhead it stops where the head starts."""
-        if not self.arrow:
-            return self.points
-        return self.points[:-1] + [self._back(ARROW_TIP + ARROW_GAP)]
-
-    def head(self) -> Polyline:
-        """The arrowhead's triangle: its tip a little (ARROW_GAP) short of
-        the last point, its base where the line stops."""
-        return arrowhead(self.points[-2], self._back(ARROW_GAP))
-
-    def _back(self, distance: float) -> tuple[float, float]:
-        """The point this far back from the last point, along the line."""
-        (ax, ay), (bx, by) = self.points[-2:]
-        back = distance / math.dist((ax, ay), (bx, by))
-        return (bx - (bx - ax) * back, by - (by - ay) * back)
 
 
 def line_path(layout: GridLayout, line) -> list[Piece]:
@@ -148,9 +129,9 @@ def line_path(layout: GridLayout, line) -> list[Piece]:
     The line runs through its grid points in order, one column (or, if
     vertical, one row) at a time. A step that leaves the grid through the
     top or bottom edge comes back in through the opposite edge, as on a
-    torus: the piece so far ends at the edge with an arrowhead, and a new
-    piece starts a little inside the opposite edge (COME_BACK), led in by
-    a few dots. A last piece curves from the grid point
+    torus: the piece so far stops short of the edge and ends with an
+    arrowhead, and a new piece starts as far inside the opposite edge
+    (EDGE_CLEARANCE), led in by a few dots. A last piece curves from the grid point
     nearest the arc to the line's point there. The line made only of arc
     points has no pieces: it is drawn as the arc itself.
     """
@@ -171,9 +152,11 @@ def line_path(layout: GridLayout, line) -> list[Piece]:
         if b != (ax + dx, ay + dy):  # the step wraps
             edge = math.copysign(n / 2, dy)  # the top or bottom edge it leaves by
             cross = ax + (edge - ay) / dy * dx
-            pieces.append(Piece(run + [(cross, edge)], arrow=True, dots=entering))
-            # back in a little inside the opposite edge, leaving room for the dots
-            run = [(cross + COME_BACK * dx / norm, -edge + COME_BACK * dy / norm)]
+            ux, uy = EDGE_CLEARANCE * dx / norm, EDGE_CLEARANCE * dy / norm
+            # stop short of the edge, leaving room for the arrowhead...
+            pieces.append(Piece(run + [(cross - ux, edge - uy)], arrow=True, dots=entering))
+            # ...and start again as far inside the opposite one, leaving room for the dots
+            run = [(cross + ux, -edge + uy)]
             entering = True
         run.append(b)
     pieces.append(Piece(run, dots=entering))
@@ -184,15 +167,16 @@ def line_path(layout: GridLayout, line) -> list[Piece]:
 
 
 def arrowhead(start: tuple[float, float], end: tuple[float, float]) -> Polyline:
-    """The triangle of an arrowhead at `end`, pointing from start to end.
+    """The triangle of an arrowhead at the end of a line from start to end.
 
-    Its tip is at `end` and it is ARROW_TIP long, along the line.
+    The middle of its base is at `end`, where the line stops; it points on
+    along the line, ARROW_TIP long. Returns the tip, then the base corners.
     """
     length = math.dist(start, end)
     ux, uy = (end[0] - start[0]) / length, (end[1] - start[1]) / length
-    base = (end[0] - ARROW_TIP * ux, end[1] - ARROW_TIP * uy)
+    tip = (end[0] + ARROW_TIP * ux, end[1] + ARROW_TIP * uy)
     half = ARROW_TIP * 0.45  # half the base's width
-    return [end, (base[0] - half * uy, base[1] + half * ux), (base[0] + half * uy, base[1] - half * ux)]
+    return [tip, (end[0] - half * uy, end[1] + half * ux), (end[0] + half * uy, end[1] - half * ux)]
 
 
 def lead_in(start: tuple[float, float], towards: tuple[float, float]) -> Polyline:

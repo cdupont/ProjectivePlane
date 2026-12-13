@@ -5,7 +5,7 @@ import math
 import pytest
 
 from layout import ArcSlot, GridSlot, build
-from style import ARROW_GAP, ARROW_TIP, COME_BACK, arrowhead, drawn_slope, lead_in, line_path, position
+from style import ARROW_TIP, EDGE_CLEARANCE, arrowhead, drawn_slope, lead_in, line_path, position
 
 ORDERS = [2, 3, 5, 7]
 
@@ -100,35 +100,37 @@ def test_drawn_slope():
 
 
 @pytest.mark.parametrize("n", ORDERS)
-def test_wraps_end_with_an_arrow_at_the_edge(n):
+def test_wraps_stop_short_of_the_edge_with_an_arrow(n):
     plane, moved = layouts(n)
     edge = n / 2
-    on_edge = lambda xy: math.isclose(abs(xy[1]), edge)
+
+    def inside_by(xy, towards):
+        """How far xy is from the nearer of the top and bottom edges, along the line."""
+        return (edge - abs(xy[1])) / abs(math.sin(direction_of(xy, towards)))
+
     for layout in moved:
         for line in plane.lines:
             *grid_pieces, join_piece = line_path(layout, line) or [None]
             if join_piece is None:
                 continue
-            assert not join_piece.arrow
+            assert not join_piece.arrow and not join_piece.dots
             for i, piece in enumerate(grid_pieces):
-                inner = piece.points[1:-1] if piece.arrow else piece.points[1:]
-                # only a piece's end touches an edge, if it leaves with an arrow
-                assert not any(on_edge(xy) for xy in inner)
-                assert not on_edge(piece.points[0])
-                if piece.arrow:
-                    last = piece.points[-1]
-                    assert on_edge(last)
-                    # the line comes back in a little inside the opposite edge...
-                    nxt = grid_pieces[i + 1].points
-                    rise = abs(math.sin(direction_of(nxt[0], nxt[1])))
-                    assert math.isclose(edge - abs(nxt[0][1]), COME_BACK * rise)
-                    assert (nxt[0][1] > 0) != (last[1] > 0)
-                    # ...led in by dots, between the edge and the line
-                    assert grid_pieces[i + 1].dots
-                    for dot in lead_in(nxt[0], nxt[1]):
-                        assert abs(nxt[0][1]) < abs(dot[1]) < edge
-                    # ...in the same direction
-                    assert math.isclose(direction_of(*piece.points[-2:]), direction_of(nxt[0], nxt[1]))
+                if not piece.arrow:
+                    continue
+                before, last = piece.points[-2:]
+                # going out: stops short of the edge, leaving room for the arrowhead
+                assert math.isclose(inside_by(last, before), EDGE_CLEARANCE)
+                tip = arrowhead(before, last)[0]
+                assert abs(tip[1]) < edge
+                # coming back in: as far inside the opposite edge, in the same direction...
+                first, after = grid_pieces[i + 1].points[:2]
+                assert math.isclose(inside_by(first, after), EDGE_CLEARANCE)
+                assert (first[1] > 0) != (last[1] > 0)
+                assert math.isclose(direction_of(before, last), direction_of(first, after))
+                # ...led in by dots, between the edge and the line
+                assert grid_pieces[i + 1].dots
+                for dot in lead_in(first, after):
+                    assert abs(first[1]) < abs(dot[1]) < edge
             assert not grid_pieces[-1].arrow
             # only pieces coming back in have dots: every piece but the first
             assert not grid_pieces[0].dots
@@ -143,15 +145,16 @@ def test_a_wrapping_line_has_an_arrow():
     assert [p.arrow for p in line_path(layout, line)].count(True) >= 1
 
 
-def test_arrowhead_points_along_the_line():
+def test_arrowhead_starts_where_the_line_stops():
     start, end = (0.0, 0.0), (1.0, 2.0)
     tip, left, right = arrowhead(start, end)
-    assert tip == end
     base = ((left[0] + right[0]) / 2, (left[1] + right[1]) / 2)
-    # the base's middle is on the line, one arrowhead back from the tip
+    # the middle of the base is where the line stops...
+    assert math.dist(base, end) < 1e-12
+    # ...and the tip one arrowhead further along the line
     assert math.isclose(math.dist(base, tip), ARROW_TIP)
     assert math.isclose(direction_of(base, tip), direction_of(start, end))
-    # and the base is square to the line
+    # the base is square to the line
     bx, by = right[0] - left[0], right[1] - left[1]
     assert math.isclose(bx * (end[0] - start[0]) + by * (end[1] - start[1]), 0, abs_tol=1e-12)
 
@@ -166,24 +169,3 @@ def test_lead_in_dots_lie_on_the_line_behind_its_start():
         assert dot[1] < start[1]
     # no longer than an arrowhead
     assert math.isclose(max(math.dist(dot, start) for dot in dots), ARROW_TIP)
-
-
-@pytest.mark.parametrize("n", ORDERS)
-def test_a_line_stops_just_before_its_arrowhead(n):
-    plane, moved = layouts(n)
-    for layout in moved:
-        for line in plane.lines:
-            for piece in line_path(layout, line):
-                stroke = piece.stroke()
-                if not piece.arrow:
-                    assert stroke == piece.points
-                    continue
-                tip, left, right = piece.head()
-                base = ((left[0] + right[0]) / 2, (left[1] + right[1]) / 2)
-                # the line stops at the middle of the head's base...
-                assert stroke[:-1] == piece.points[:-1]
-                assert math.dist(stroke[-1], base) < 1e-9
-                # ...and the head, along the line, stops a little short of the edge
-                assert math.isclose(math.dist(tip, piece.points[-1]), ARROW_GAP)
-                assert math.isclose(math.dist(base, tip), ARROW_TIP)
-                assert math.isclose(direction_of(base, tip), direction_of(*piece.points[-2:]))
