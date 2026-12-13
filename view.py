@@ -4,13 +4,13 @@ Animation comes later; for now views are swapped instantly.
 """
 
 import numpy as np
-from manim import GREY, WHITE, YELLOW, Arc, Circle, Mobject, Polygon, Text, VGroup, VMobject, config
+from manim import GREY, WHITE, YELLOW, Arc, Circle, Dot, Mobject, Polygon, Text, VGroup, VMobject, config
 
 from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 
 from layout import GridLayout
 from plane import Line, Point, ProjectivePlane
-from style import arc_radius, arc_span, arrowhead, colours, icon, line_path, position
+from style import arc_radius, arc_span, colours, icon, lead_in, line_path, position
 from view_state import ViewState
 
 FONT = "DejaVu Sans"  # the font the icons were checked against
@@ -22,6 +22,7 @@ ICON_SIZE = 0.55  # an icon's largest side, in grid spacings
 ARC_COLOUR = GREY
 KEY_LINE_COLOUR = GREY  # the line made of the key points
 LINE_WIDTH = 4
+DOT_RADIUS = 0.025  # the dots leading a wrapped line back in, in grid spacings
 RING_COLOUR = YELLOW  # around the selected point
 RING_SIZE = 0.8  # the ring's diameter, in grid spacings
 
@@ -72,11 +73,14 @@ class View:
         group = VGroup()
         for piece in pieces:
             mob = PathMobject(color=colour, stroke_width=LINE_WIDTH)
-            mob.set_points_as_corners([self.to_scene(xy) for xy in piece.points])
+            mob.set_points_as_corners([self.to_scene(xy) for xy in piece.stroke()])
             group.add(mob)
             if piece.arrow:
-                head = [self.to_scene(xy) for xy in arrowhead(*piece.points[-2:])]
+                head = [self.to_scene(xy) for xy in piece.head()]
                 group.add(Polygon(*head, color=colour, fill_opacity=1, stroke_width=1))
+            if piece.dots:
+                for xy in lead_in(*piece.points[:2]):
+                    group.add(Dot(self.to_scene(xy), radius=DOT_RADIUS * self.scale, color=colour))
         return group
 
     def line_colour(self, line: Line) -> str:
