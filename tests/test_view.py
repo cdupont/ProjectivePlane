@@ -45,7 +45,7 @@ def test_icons_are_drawn(view):
 
 def test_colours(view):
     layout, drawing = view
-    for k, point in enumerate(layout.arc):
+    for k, point in enumerate(key_points(layout)):
         assert glyph_colour(drawing.icons[point]) == ManimColor(COLOURS[k])
     for column in layout.grid:
         for point in column:
@@ -76,18 +76,18 @@ def test_no_selection_draws_nothing(view):
 def test_selection_draws_the_lines_through_the_point(view):
     layout, drawing = view
     n = layout.order
-    point = layout.point_at(GridSlot(0, 0))
-    group = drawing.selection(ViewState(layout=layout, selected=point))
-    *lines, ring = group
-    assert len(lines) == n + 1
-    assert np.allclose(ring.get_center(), drawing.icons[point].get_center())
+    for point in (layout.point_at(GridSlot(0, 0)), key_points(layout)[0]):  # clicked, or by its key
+        group = drawing.selection(ViewState(layout=layout, selected=point))
+        *lines, ring = group
+        assert len(lines) == n + 1
+        assert np.allclose(ring.get_center(), drawing.icons[point].get_center())
 
 
 def test_line_colours(view):
     layout, drawing = view
     key_line = frozenset(layout.arc)
     assert drawing.line_colour(key_line) == KEY_LINE_COLOUR
-    for k, key in enumerate(layout.arc):
+    for k, key in enumerate(key_points(layout)):
         for line in drawing.plane.lines_through(key):
             if line != key_line:
                 assert drawing.line_colour(line) == COLOURS[k]

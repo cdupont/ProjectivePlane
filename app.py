@@ -7,7 +7,7 @@ import os
 
 from manim import RendererType, Scene, VGroup, config
 
-from controller import click, key_points, pick
+from controller import click, key_point, key_points, pick
 from layout import build
 from view import View
 from view_state import ViewState
@@ -37,10 +37,22 @@ class PlaneExplorer(Scene):
         self.add(self.overlay)
         self.bring_to_front(*self.view.icons.values())  # lines go behind icons
 
+    def select(self, point) -> None:
+        """What a click on a point, or its number key, does."""
+        self.show(click(self.state, point))
+
+    def on_key_press(self, symbol, modifiers):
+        """A number key selects its key point; other keys keep Manim's
+        meaning (q quits)."""
+        point = key_point(self.key_points, chr(symbol)) if symbol < 0x110000 else None
+        if point is None:
+            super().on_key_press(symbol, modifiers)
+        else:
+            self.select(point)
+
     def on_mouse_press(self, point, button, modifiers):
         if button == "LEFT":
-            picked = pick(self.state.layout, self.view.from_scene(point))
-            self.show(click(self.state, picked))
+            self.select(pick(self.state.layout, self.view.from_scene(point)))
 
     def on_mouse_drag(self, point, d_point, buttons, modifiers):
         """Do nothing: by default a drag rotates the camera, which would tilt

@@ -7,7 +7,7 @@ here, so they stay testable without a window.
 import math
 from dataclasses import replace
 
-from layout import GridLayout
+from layout import ArcSlot, GridLayout
 from plane import Point
 from style import position
 from view_state import ViewState
@@ -17,14 +17,18 @@ PICK_RADIUS = 0.45
 
 
 def key_points(layout: GridLayout) -> tuple[Point, ...]:
-    """The point each number key controls: key k + 1 -> key_points[k].
+    """The point each number key selects: key k + 1 -> key_points[k].
 
-    Keys follow the slope: 1 = horizontal, 2 = slope 1, .., n = slope n-1,
-    n+1 = vertical. A key belongs to its point, not its slot,
-    so it keeps controlling that point wherever transformations move it.
-    Computed once, from the starting layout: the points on its arc.
+    The points on the starting layout's arc, from the top of the screen to
+    the bottom: 1 = vertical, then the slopes as drawn, steepest rising
+    first. A key belongs to its point, not its slot, so it keeps selecting
+    that point wherever transformations move it. Computed once, from the
+    starting layout.
     """
-    return layout.arc
+    n = layout.order
+    slots = [ArcSlot(m) for m in range(n)] + [ArcSlot(None)]
+    top_down = sorted(slots, key=lambda slot: -position(slot, n)[1])
+    return tuple(layout.point_at(slot) for slot in top_down)
 
 
 def pick(layout: GridLayout, xy: tuple[float, float]) -> Point | None:
@@ -40,3 +44,12 @@ def click(state: ViewState, point: Point | None) -> ViewState:
     if point is None or point == state.selected:
         return replace(state, selected=None)
     return replace(state, selected=point)
+
+
+def key_point(key_points: tuple[Point, ...], char: str) -> Point | None:
+    """The point a key selects, as clicking it would: "1" .. "n+1"; None
+    for any other key."""
+    if len(char) == 1 and char.isdigit() and 1 <= int(char) <= len(key_points):
+        return key_points[int(char) - 1]
+    return None
+

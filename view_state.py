@@ -9,10 +9,9 @@ from plane import Point
 @dataclass(frozen=True)
 class ViewState:
     layout: GridLayout  # where every point is
-    selected: Point | None = None  # the clicked point
-    toggled: frozenset[Point] = frozenset()  # key points whose lines are on
+    selected: Point | None = None  # the point clicked, or chosen by its key
 
     @classmethod
     def initial(cls, layout: GridLayout) -> "ViewState":
-        """The starting layout, nothing selected or toggled."""
+        """The starting layout, nothing selected."""
         return cls(layout=layout)

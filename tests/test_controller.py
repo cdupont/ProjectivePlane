@@ -1,8 +1,8 @@
-"""The controller's key -> point map."""
+"""The controller: what keys and clicks select."""
 
 import pytest
 
-from controller import click, key_points, pick
+from controller import click, key_point, key_points, pick
 from layout import ArcSlot, GridSlot, build
 from style import position
 from view_state import ViewState
@@ -14,7 +14,11 @@ ORDERS = [2, 3, 5, 7]
 def test_key_order(n):
     _, layout = build(n)
     keyed = [layout.slot_of(p) for p in key_points(layout)]
-    assert keyed == [ArcSlot(m) for m in range(n)] + [ArcSlot(None)]
+    # every arc point, from the top of the screen to the bottom
+    assert sorted(keyed, key=str) == sorted([ArcSlot(m) for m in range(n)] + [ArcSlot(None)], key=str)
+    heights = [position(slot, n)[1] for slot in keyed]
+    assert heights == sorted(heights, reverse=True)
+    assert keyed[0] == ArcSlot(None)  # vertical, at the top
 
 
 @pytest.mark.parametrize("n", ORDERS)
@@ -48,3 +52,19 @@ def test_click():
     assert click(selected, 4).selected is None  # the same point again
     assert click(selected, None).selected is None  # empty space
     assert click(state, None) == state
+
+
+@pytest.mark.parametrize("n", ORDERS)
+def test_number_keys(n):
+    _, layout = build(n)
+    keys = key_points(layout)
+    assert key_point(keys, "1") == layout.point_at(ArcSlot(None))  # vertical, at the top
+    assert key_point(keys, str(n + 1)) == keys[-1]  # the bottom one
+    for char in ("0", str(n + 2), "a", "q", " "):
+        assert key_point(keys, char) is None
+
+
+def test_key_order_for_order_5():
+    _, layout = build(5)
+    # drawn slopes from the top: vertical, 2, 1, 0, -1 (slope 4), -2 (slope 3)
+    assert [layout.slot_of(p).slope for p in key_points(layout)] == [None, 2, 1, 0, 4, 3]

@@ -41,7 +41,7 @@ possible arrangement of the grid and arc.
 | F1 | Initial view | n² affine points in a grid, (0, 0) at the bottom-left. Every point, affine or at infinity, is shown as its icon (V2). The n+1 points at infinity sit on an arc centred on the grid centre (radius > half-diagonal), each where its lines point as drawn (F3): slope m is drawn with m, or m − n when m > n/2 (for n = 5: 0, 1, 2, −2, −1), and sits at angle atan of that slope; vertical is at 90°, above the grid. So horizontal is at 0°, right of the grid; slope 1 at 45°, towards the top-right corner; the falling slopes below horizontal, towards the bottom right. The arc spans from the lowest of them to vertical: nearly a half circle. |
 | F2 | Point selection (left-click) | Highlights the clicked point (affine or at infinity) and shows the n+1 lines through it. Clicking it again, or on empty space, clears the selection. |
 | F3 | Line display | A line is drawn through its n affine points, wrapping around the grid edges mod n; where it wraps, the line stops short of the edge it leaves by and ends with an arrowhead pointing out, and comes back in as far inside the opposite edge, led in by a few dots on the line. Both leave a third of an arrowhead's length clear of the edge. It is joined to its point at infinity on the arc by a smooth curve: it leaves the line's grid point nearest the arc along the line's direction, so the line does not break, then bends once towards the arc point (straight, for a line through the grid centre). A line of slope m > n/2 is drawn with slope m − n (the same points mod n, less wrapping): slope n − 1 is a falling diagonal. The line at infinity is drawn along the arc. |
-| F4 | Line toggles (1..n+1) | Each key toggles the n lines through one point at infinity. The key belongs to that point: after a transformation the lines follow it, and the key still controls it wherever it sits, on the arc or (after F8) on the grid. The n+1 key points always form one line, the image of the original line at infinity; a key toggles the n lines through its point other than that one. Initial order by slope: 1 = horizontal, 2 = slope 1, 3..n = slopes 2..n−1, n+1 = vertical (not their order on the arc, where the slopes drawn falling sit below horizontal). Combines with the selection. |
+| F4 | Point keys (1..n+1) | Each key selects one point at infinity, exactly as clicking it does (F2): its icon is circled and its n+1 lines are shown; pressing the key again clears the selection. The key belongs to that point: after a transformation the key still selects it wherever it sits, on the arc or (after F8) on the grid. The n+1 key points always form one line, the image of the original line at infinity. Keys follow the arc as shown at the start, from the top icon to the bottom one: 1 = vertical, then the drawn slopes from the steepest rising to the steepest falling (for n = 5: vertical, 2, 1, 0, −1, −2). |
 | F5 | Roll (r) | (x, y) → (x, y+1) mod n: the top row goes to the bottom, the other rows move up one. A translation, so all points at infinity stay fixed. n presses return to the start. |
 | F6 | Shear (s) | (x, y) → (x, y+x) mod n, fixing the bottom-left point and the left column; column x slides up by x, wrapping past the top. y = mx + b becomes y = (m+1)x + b: the vertical point at infinity stays fixed, the others move one slot along the arc (slope m → m+1, slope n−1 → horizontal). n presses return to the start. |
 | F7 | Transpose (t) | (x, y) → (y, x): a mirror across the diagonal through the bottom-left point. y = mx + b becomes x = my + b, so slope m → 1/m: horizontal and vertical swap, slope 1 stays fixed, the other slopes swap in pairs along the arc. 2 presses return to the start. |
@@ -77,7 +77,7 @@ possible arrangement of the grid and arc.
 |---|---|
 | Model | The projective plane as an incidence structure: points (ids, one icon each) and lines (sets of points). No coordinates, nothing about the screen. Used to check that transformations send lines to lines. Pure Python, no Manim. |
 | GridLayout | How the plane is shown: which point is where. Fields: the order, `grid[x][y]` (the point at column x, row y) and `arc[m]` (the point at slope m; `arc[n]` vertical). Each slot has homogeneous coordinates (x : y : z), from which the starting layout builds the model's lines. Rejects any layout where a point is missing or repeated. Lookups both ways (point at a slot, slot of a point). The transformations r, s, t, p take no arguments and return a new layout, leaving the old one for the animation. Pure Python, no Manim. |
-| View state | What is shown: the current GridLayout, the selected point, the toggled key points. Plain data, replaced (never changed) on each event. |
+| View state | What is shown: the current GridLayout and the selected point. Plain data, replaced (never changed) on each event. |
 | View | Builds mobjects from model + view state: points (icons), arc, lines. Animates between two states. Its look comes from a style module (no Manim): one icon per point, one colour per key point, and each slot's position. |
 | Controller | The scene: receives key and mouse events, updates view state, asks the view to animate. Owns the F4 key order: key k+1 → the point it controls. |
 
@@ -92,7 +92,7 @@ flowchart LR
 
     model["Model (pure Python)<br/>points · lines"]
     layout["GridLayout (pure Python)<br/>grid · arc · coordinates<br/>r · s · t · p → new layout"]
-    vs["ViewState (plain data)<br/>layout · selection · toggles"]
+    vs["ViewState (plain data)<br/>layout · selection"]
 
     layout -- "builds" --> model
     ctrl -- "transform" --> layout
@@ -104,7 +104,7 @@ flowchart LR
 ```
 
 - Points are identified by a fixed id. Transformations move ids to new
-  positions, so selections and toggles (F4) follow them.
+  positions, so the selection and the keys (F4) follow them.
 - A transformation acts on positions, not ids: the point in slot X
   (grid (x, y) or arc slope m) moves to slot f(X). It returns a new
   GridLayout; if f is not a bijection, the new layout is rejected. Every
@@ -136,7 +136,7 @@ flowchart LR
 1. Data structures: the model (points as ids, lines as sets of points),
    the GridLayout (order, grid, arc; slot coordinates; it builds the
    model's lines and rejects a missing or repeated point), the view state
-   (layout, selection, toggles), the controller's key → point map (F4),
+   (layout, selection), the controller's key → point map (F4),
    and the style (icons, colours, slot positions). Signatures of the four
    transformations, with no bodies yet. Tests of the axioms (M1), the
    layout, the key order and the style.
@@ -144,9 +144,9 @@ flowchart LR
    and projective swap; tests that each sends lines to lines (M3).
 3. Static view: grid, arc of points at infinity, icons, colours (F1, V2).
 4. Mouse selection and lines through a point (F2, F3).
-5. Line toggles (F4).
+5. Point keys (F4).
 6. Roll (F5), then shear (F6), then transpose (F7), then reset (F9).
-7. Projective swap (F8): points moving between grid and arc, toggles and
+7. Projective swap (F8): points moving between grid and arc, keys and
    colours following them.
 8. Help overlay and polish (V3, F10).
 
