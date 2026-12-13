@@ -4,6 +4,7 @@ from itertools import product
 
 import pytest
 
+import layout as layout_module
 from layout import ArcSlot, GridLayout, GridSlot, build
 
 ORDERS = [2, 3, 5, 7]
@@ -140,7 +141,7 @@ def group_order(start: GridLayout, moves: tuple[str, ...]) -> int:
     slots = start.slots()
     index = {slot: i for i, slot in enumerate(slots)}
     perms = [
-        [index[getattr(start, f"_{move}_slot")(slot)] for slot in slots]
+        [index[getattr(layout_module, f"{move}_slot")(slot, start.order)] for slot in slots]
         for move in moves
     ]
     first = tuple(start.point_at(slot) for slot in slots)

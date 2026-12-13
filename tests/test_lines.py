@@ -87,9 +87,11 @@ def test_join_continues_the_line_without_a_break(n):
             curve = path[-1].points
             # leaves its grid point along the line's direction (sampled, so not exactly)
             assert math.isclose(direction_of(curve[0], curve[1]), expected, abs_tol=0.15)
-            # from the line's grid point nearest the arc point
+            # from a grid point of the line, the nearest to the arc point (there may be a tie)
             grid = [position(layout.slot_of(p), n) for p in line if isinstance(layout.slot_of(p), GridSlot)]
-            assert curve[0] == min(grid, key=lambda xy: math.dist(xy, curve[-1]))
+            assert curve[0] in grid
+            assert math.isclose(math.dist(curve[0], curve[-1]),
+                                min(math.dist(xy, curve[-1]) for xy in grid))
 
 
 def test_drawn_slope():
@@ -109,18 +111,18 @@ def test_wraps_end_with_an_arrow_at_the_edge(n):
                 continue
             assert not join_piece.arrow
             for i, piece in enumerate(grid_pieces):
-                first, last = piece.points[0], piece.points[-1]
-                if piece.arrow and on_edge(last):
-                    # leaving: from a point of the line up to the top or bottom edge...
-                    assert not on_edge(first)
-                    # ...then the line comes back in from the opposite edge, in the same direction
+                inner = piece.points[1:-1] if piece.arrow else piece.points[1:]
+                # only a piece's ends touch an edge: its start, coming back in,
+                # and its end, if it leaves with an arrow
+                assert not any(on_edge(xy) for xy in inner)
+                if piece.arrow:
+                    last = piece.points[-1]
+                    assert on_edge(last)
+                    # the line comes back in from the opposite edge, in the same direction
                     nxt = grid_pieces[i + 1].points
-                    assert not grid_pieces[i + 1].arrow
                     assert on_edge(nxt[0]) and math.isclose(nxt[0][1], -last[1])
                     assert math.isclose(direction_of(*piece.points[-2:]), direction_of(nxt[0], nxt[1]))
-                elif not piece.arrow:
-                    # only a piece coming back in may touch an edge, at its start
-                    assert not any(on_edge(xy) for xy in piece.points[1:])
+            assert not grid_pieces[-1].arrow
 
 
 def test_a_wrapping_line_has_an_arrow():

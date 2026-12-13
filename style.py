@@ -1,8 +1,8 @@
 """How things look: icons, colours and positions.
 
-Used by the renderer; no Manim here, so it can be tested without a window.
+Used by the view (view.py); no Manim here, so it can be tested without a window.
 Positions are in units of the grid spacing, centred on the grid: the
-renderer scales them to fit the frame.
+view scales them to fit the frame.
 """
 
 import math
@@ -108,8 +108,8 @@ ARROW_TIP = 0.25
 
 @dataclass(frozen=True)
 class Piece:
-    """Part of a drawn line. Where the line wraps around the grid, the step
-    up to the edge ends with an arrowhead."""
+    """Part of a drawn line. Where the line wraps around the grid, the
+    piece that reaches the edge ends with an arrowhead."""
 
     points: Polyline
     arrow: bool = False  # an arrowhead at the last point
@@ -118,57 +118,38 @@ class Piece:
 def line_path(layout: GridLayout, line) -> list[Piece]:
     """The pieces a line is drawn with, in grid spacings.
 
-    The grid part runs through the line's points one step at a time. A step
-    that leaves the grid through the top (or bottom) edge continues from the
-    opposite edge, as on a torus: the piece up to the edge it leaves by
-    ends with an arrowhead, and the next piece starts from the edge it
-    comes back in by. A last piece curves from the line's grid point
-    nearest the arc to its point there. The line made only of arc points
-    has no pieces: it is drawn as the arc itself.
+    The line runs through its grid points in order, one column (or, if
+    vertical, one row) at a time. A step that leaves the grid through the
+    top or bottom edge comes back in through the opposite edge, as on a
+    torus: the piece so far ends at the edge with an arrowhead, and a new
+    piece starts from the opposite edge. A last piece curves from the
+    grid point nearest the arc to the line's point there. The line made
+    only of arc points has no pieces: it is drawn as the arc itself.
     """
     n = layout.order
     slots = [layout.slot_of(p) for p in line]
-    grid = [s for s in slots if isinstance(s, GridSlot)]
+    # one point per column, so sorting by (x, y) gives the walk order; a
+    # vertical line has one column, sorted bottom to top
+    grid = sorted((s for s in slots if isinstance(s, GridSlot)), key=lambda s: (s.x, s.y))
     if not grid:
         return []
-    (arc,) = [s for s in slots if isinstance(s, ArcSlot)]
-    edge = n - 0.5  # the top and right edges; the bottom and left are at -0.5
+    (arc,) = (s for s in slots if isinstance(s, ArcSlot))
+    points = [position(s, n) for s in grid]
+    dx, dy = (0, 1) if arc.slope is None else (1, drawn_slope(arc.slope, n))
 
-    pieces: list[Piece] = []
-    if arc.slope is None:  # vertical: one column, bottom to top
-        x = grid[0].x
-        pieces.append(Piece([(x, y) for y in range(n)]))
-    else:
-        start = next(s for s in grid if s.x == 0)
-        d = drawn_slope(arc.slope, n)
-        solid = [(0, start.y)]
-        y = start.y
-        for x in range(n - 1):
-            target = y + d
-            if 0 <= target <= n - 1:
-                solid.append((x + 1, target))
-            else:
-                # leave through one edge, come back through the other
-                exit_y, enter_y = (edge, -0.5) if target > n - 1 else (-0.5, edge)
-                t = (exit_y - y) / d
-                target %= n
-                if len(solid) > 1:
-                    pieces.append(Piece(solid))
-                pieces.append(Piece([(x, y), (x + t, exit_y)], arrow=True))
-                solid = [(x + t, enter_y), (x + 1, target)]
-            y = target
-        if len(solid) > 1:
-            pieces.append(Piece(solid))
+    pieces, run = [], [points[0]]
+    for (ax, ay), b in zip(points, points[1:]):
+        if b != (ax + dx, ay + dy):  # the step wraps
+            edge = math.copysign(n / 2, dy)  # the top or bottom edge it leaves by
+            cross = ax + (edge - ay) / dy * dx
+            pieces.append(Piece(run + [(cross, edge)], arrow=True))
+            run = [(cross, -edge)]
+        run.append(b)
+    pieces.append(Piece(run))
 
-    half = (n - 1) / 2
-    centred = [
-        Piece([(x - half, y - half) for x, y in piece.points], piece.arrow) for piece in pieces
-    ]
-    direction = (0.0, 1.0) if arc.slope is None else (1.0, float(drawn_slope(arc.slope, n)))
     arc_xy = position(arc, n)
-    grid_xy = [position(s, n) for s in grid]
-    nearest = min(grid_xy, key=lambda p: math.dist(p, arc_xy))
-    return centred + [Piece(join(nearest, direction, arc_xy))]
+    nearest = min(points, key=lambda p: math.dist(p, arc_xy))
+    return pieces + [Piece(join(nearest, (dx, dy), arc_xy))]
 
 
 def arrowhead(start: tuple[float, float], end: tuple[float, float]) -> Polyline:

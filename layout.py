@@ -74,26 +74,11 @@ class GridLayout:
 
     @staticmethod
     def coordinates(slot: Slot) -> Coords:
-        match slot:
-            case GridSlot(x, y):
-                return (x, y, 1)
-            case ArcSlot(None):
-                return (0, 1, 0)
-            case ArcSlot(m):
-                return (1, m, 0)
+        return coordinates(slot)
 
     def slot_at(self, coords: Coords) -> Slot:
         """The slot with these homogeneous coordinates, in any scaling."""
-        n = self.order
-        x, y, z = (c % n for c in coords)
-        if z:
-            inv = pow(z, -1, n)
-            return GridSlot(x * inv % n, y * inv % n)
-        if x:
-            return ArcSlot(y * pow(x, -1, n) % n)
-        if y:
-            return ArcSlot(None)
-        raise ValueError("(0 : 0 : 0) is not a point")
+        return slot_at(coords, self.order)
 
     # Transformations act on positions, not on points: every point moves
     # from its slot to the transformed slot. Each returns a new layout and
@@ -102,67 +87,96 @@ class GridLayout:
 
     def roll(self) -> "GridLayout":
         """Roll: (x, y) -> (x, y+1) mod n; arc slots stay fixed."""
-        return self._moved(self._roll_slot)
+        return self._moved(roll_slot)
 
     def shear(self) -> "GridLayout":
         """Shear: (x, y) -> (x, y+x) mod n; slope m -> m+1 mod n, vertical fixed."""
-        return self._moved(self._shear_slot)
+        return self._moved(shear_slot)
 
     def transpose(self) -> "GridLayout":
         """Transpose: (x, y) -> (y, x); slope m -> 1/m, horizontal <-> vertical."""
-        return self._moved(self._transpose_slot)
+        return self._moved(transpose_slot)
 
     def projective_swap(self) -> "GridLayout":
         """Projective swap: (x : y : z) -> (z : y : x); the left column <-> the arc, vertical fixed."""
-        return self._moved(self._projective_swap_slot)
+        return self._moved(projective_swap_slot)
 
-    # Helpers: the same transformations on a single slot.
-
-    def _moved(self, move: Callable[[Slot], Slot]) -> "GridLayout":
-        """The layout once the point in every slot s has moved to move(s).
+    def _moved(self, move: Callable[[Slot, int], Slot]) -> "GridLayout":
+        """The layout once the point in every slot s has moved to move(s, n).
 
         If move is not a bijection, some slot is left empty (-1) and the
         new layout is rejected by __post_init__.
         """
         n = self.order
-        moved = {move(slot): self.point_at(slot) for slot in self.slots()}
+        moved = {move(slot, n): self.point_at(slot) for slot in self.slots()}
         return GridLayout(
             order=n,
             grid=tuple(tuple(moved.get(GridSlot(x, y), -1) for y in range(n)) for x in range(n)),
             arc=(*(moved.get(ArcSlot(m), -1) for m in range(n)), moved.get(ArcSlot(None), -1)),
         )
 
-    def _roll_slot(self, slot: Slot) -> Slot:
-        match slot:
-            case GridSlot(x, y):
-                return GridSlot(x, (y + 1) % self.order)
-            case _:
-                return slot
 
-    def _shear_slot(self, slot: Slot) -> Slot:
-        n = self.order
-        match slot:
-            case GridSlot(x, y):
-                return GridSlot(x, (y + x) % n)
-            case ArcSlot(None):
-                return slot
-            case ArcSlot(m):
-                return ArcSlot((m + 1) % n)
+# The transformations on a single slot. Plain functions of the slot and the
+# order, so each can be checked without building a layout.
 
-    def _transpose_slot(self, slot: Slot) -> Slot:
-        match slot:
-            case GridSlot(x, y):
-                return GridSlot(y, x)
-            case ArcSlot(None):
-                return ArcSlot(0)
-            case ArcSlot(0):
-                return ArcSlot(None)
-            case ArcSlot(m):
-                return ArcSlot(pow(m, -1, self.order))
 
-    def _projective_swap_slot(self, slot: Slot) -> Slot:
-        x, y, z = self.coordinates(slot)
-        return self.slot_at((z, y, x))
+def roll_slot(slot: Slot, n: int) -> Slot:
+    match slot:
+        case GridSlot(x, y):
+            return GridSlot(x, (y + 1) % n)
+        case _:
+            return slot
+
+
+def shear_slot(slot: Slot, n: int) -> Slot:
+    match slot:
+        case GridSlot(x, y):
+            return GridSlot(x, (y + x) % n)
+        case ArcSlot(None):
+            return slot
+        case ArcSlot(m):
+            return ArcSlot((m + 1) % n)
+
+
+def transpose_slot(slot: Slot, n: int) -> Slot:
+    match slot:
+        case GridSlot(x, y):
+            return GridSlot(y, x)
+        case ArcSlot(None):
+            return ArcSlot(0)
+        case ArcSlot(0):
+            return ArcSlot(None)
+        case ArcSlot(m):
+            return ArcSlot(pow(m, -1, n))
+
+
+def projective_swap_slot(slot: Slot, n: int) -> Slot:
+    x, y, z = coordinates(slot)
+    return slot_at((z, y, x), n)
+
+
+def coordinates(slot: Slot) -> Coords:
+    """The slot's homogeneous coordinates (x : y : z)."""
+    match slot:
+        case GridSlot(x, y):
+            return (x, y, 1)
+        case ArcSlot(None):
+            return (0, 1, 0)
+        case ArcSlot(m):
+            return (1, m, 0)
+
+
+def slot_at(coords: Coords, n: int) -> Slot:
+    """The slot with these homogeneous coordinates, in any scaling."""
+    x, y, z = (c % n for c in coords)
+    if z:
+        inv = pow(z, -1, n)
+        return GridSlot(x * inv % n, y * inv % n)
+    if x:
+        return ArcSlot(y * pow(x, -1, n) % n)
+    if y:
+        return ArcSlot(None)
+    raise ValueError("(0 : 0 : 0) is not a point")
 
 
 def is_prime(n: int) -> bool:
@@ -186,7 +200,7 @@ def build(order: int) -> tuple[ProjectivePlane, GridLayout]:
 
     # a line is the set of points whose coordinates (x : y : z) satisfy
     # ax + by + cz = 0; (a, b, c) and its nonzero multiples give the same line
-    placed = [(layout.point_at(s), layout.coordinates(s)) for s in layout.slots()]
+    placed = [(layout.point_at(s), coordinates(s)) for s in layout.slots()]
     lines: set[Line] = set()
     for a, b, c in product(range(n), repeat=3):
         if (a, b, c) != (0, 0, 0):

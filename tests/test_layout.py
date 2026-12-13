@@ -70,7 +70,7 @@ def test_rejects_a_wrong_shape():
 def test_rejects_a_move_that_is_not_a_bijection():
     _, layout = build(3)
     with pytest.raises(ValueError, match="exactly once"):
-        layout._moved(lambda slot: ArcSlot(None))
+        layout._moved(lambda slot, n: ArcSlot(None))
 
 
 @pytest.mark.parametrize("n", [1, 4, 6, 9])
