@@ -22,6 +22,8 @@ MOVES: dict[str, Callable[[GridLayout], GridLayout]] = {
     "s": GridLayout.shear,
     "t": GridLayout.transpose,
 }
+# the key that returns to the initial view
+RESET = "0"
 
 
 def key_points(layout: GridLayout) -> tuple[Point, ...]:

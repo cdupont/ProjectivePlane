@@ -9,7 +9,7 @@ from manim import FadeIn, FadeOut, RendererType, Scene, VGroup, config
 from manim.data_structures import MethodWithArgs
 from pyglet.window import key
 
-from controller import MOVES, click, key_point, key_points, move, pick
+from controller import MOVES, RESET, click, key_point, key_points, move, pick
 from layout import build
 from view import View
 from view_state import ViewState
@@ -23,6 +23,7 @@ FADE_TIME = 0.25  # seconds for the lines to come back after a move
 class PlaneExplorer(Scene):
     def construct(self):
         self.plane, layout = build(ORDER)
+        self.start = layout  # for reset
         self.key_points = key_points(layout)
         self.state = ViewState.initial(layout)
         self.view = View(self.plane, layout, self.key_points)
@@ -42,10 +43,17 @@ class PlaneExplorer(Scene):
         self.bring_to_front(*self.view.icons.values())  # lines go behind icons
 
     def transform(self, transformation) -> None:
-        """Move every point as the transformation says, animated: the lines
-        fade out while the icons glide to their new places (along the arc,
-        for points at infinity), then the lines of the new layout fade in."""
-        state = move(self.state, transformation)
+        """Move every point as the transformation says."""
+        self.go_to(move(self.state, transformation))
+
+    def reset(self) -> None:
+        """Back to the initial view: the starting layout, nothing selected."""
+        self.go_to(ViewState.initial(self.start))
+
+    def go_to(self, state: ViewState) -> None:
+        """Change to a new view state, animated: the lines fade out while
+        the icons glide to their new places (along the arc, for points at
+        infinity), then the new state's lines fade in."""
         moves = self.view.moves(self.state.layout, state.layout)
         if self.overlay.submobjects:
             moves.append(FadeOut(self.overlay))
@@ -77,11 +85,13 @@ class PlaneExplorer(Scene):
 
     def on_key_press(self, symbol, modifiers):
         """A number key selects its key point; r, s and t move the points
-        (see MOVES); other keys keep Manim's meaning (q quits)."""
+        (see MOVES); 0 resets; other keys keep Manim's meaning (q quits)."""
         char = chr(symbol) if symbol < 0x110000 else ""
         point = key_point(self.key_points, char)
         if char in MOVES:
             self.soon(self.transform, MOVES[char])
+        elif char == RESET:
+            self.soon(self.reset)
         elif point is not None:
             self.select(point, modifiers)
         else:

@@ -2,7 +2,7 @@
 
 import pytest
 
-from controller import MOVES, click, key_point, key_points, move, pick
+from controller import MOVES, RESET, click, key_point, key_points, move, pick
 from layout import ArcSlot, GridLayout, GridSlot, build
 from style import position
 from view_state import ViewState
@@ -124,3 +124,11 @@ def test_transpose_twice_is_the_start(n):
     assert once.layout.slot_of(point) == GridSlot(0, 1)
     assert once.selected == {point}
     assert move(once, MOVES["t"]) == state
+
+
+@pytest.mark.parametrize("n", ORDERS)
+def test_reset_key_is_free(n):
+    _, layout = build(n)
+    # 0 is neither a move nor a point key
+    assert RESET not in MOVES
+    assert key_point(key_points(layout), RESET) is None
