@@ -9,7 +9,7 @@ from manim import RendererType, Scene, VGroup, config
 
 from controller import click, key_points, pick
 from layout import build
-from renderer import Renderer
+from view import View
 from view_state import ViewState
 
 # the plane's order; must be prime. PLANE_ORDER overrides it, e.g. to try n = 7
@@ -21,8 +21,7 @@ class PlaneExplorer(Scene):
         self.plane, layout = build(ORDER)
         self.key_points = key_points(layout)
         self.state = ViewState.initial(layout)
-        # not self.renderer: Scene already uses that name for Manim's renderer
-        self.view = Renderer(self.plane, layout, self.key_points)
+        self.view = View(self.plane, layout, self.key_points)
         self.add(self.view.mobject())
         self.overlay = VGroup()  # what depends on the state: ring and lines
 

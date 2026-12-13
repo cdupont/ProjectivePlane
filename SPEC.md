@@ -78,8 +78,8 @@ possible arrangement of the grid and arc.
 | Model | The projective plane as an incidence structure: points (ids, one icon each) and lines (sets of points). No coordinates, nothing about the screen. Used to check that transformations send lines to lines. Pure Python, no Manim. |
 | GridLayout | How the plane is shown: which point is where. Fields: the order, `grid[x][y]` (the point at column x, row y) and `arc[m]` (the point at slope m; `arc[n]` vertical). Each slot has homogeneous coordinates (x : y : z), from which the starting layout builds the model's lines. Rejects any layout where a point is missing or repeated. Lookups both ways (point at a slot, slot of a point). The transformations r, s, t, p take no arguments and return a new layout, leaving the old one for the animation. Pure Python, no Manim. |
 | View state | What is shown: the current GridLayout, the selected point, the toggled key points. Plain data, replaced (never changed) on each event. |
-| Renderer | Builds mobjects from model + view state: points (icons), arc, lines. Animates between two states. Its look comes from a style module (no Manim): one icon per point, one colour per key point, and each slot's position. |
-| Controller | The scene: receives key and mouse events, updates view state, asks the renderer to animate. Owns the F4 key order: key k+1 → the point it controls. |
+| View | Builds mobjects from model + view state: points (icons), arc, lines. Animates between two states. Its look comes from a style module (no Manim): one icon per point, one colour per key point, and each slot's position. |
+| Controller | The scene: receives key and mouse events, updates view state, asks the view to animate. Owns the F4 key order: key k+1 → the point it controls. |
 
 ```mermaid
 flowchart LR
@@ -87,7 +87,7 @@ flowchart LR
 
     subgraph scene["Manim scene (OpenGL window)"]
         ctrl["Controller<br/>on_key_press · on_mouse_press<br/>hit-testing · key → point"]
-        rend["Renderer<br/>icons · arc · lines<br/>animates old → new"]
+        rend["View<br/>icons · arc · lines<br/>animates old → new"]
     end
 
     model["Model (pure Python)<br/>points · lines"]

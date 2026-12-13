@@ -26,7 +26,7 @@ RING_COLOUR = YELLOW  # around the selected point
 RING_SIZE = 0.8  # the ring's diameter, in grid spacings
 
 
-class Polyline(VMobject, metaclass=ConvertToOpenGL):
+class PathMobject(VMobject, metaclass=ConvertToOpenGL):
     """A line through a list of points.
 
     A plain VMobject breaks the OpenGL renderer: Manim only swaps in its
@@ -35,7 +35,7 @@ class Polyline(VMobject, metaclass=ConvertToOpenGL):
     """
 
 
-class Renderer:
+class View:
     def __init__(self, plane: ProjectivePlane, layout: GridLayout, key_points: tuple[Point, ...]):
         self.plane = plane
         self.order = layout.order
@@ -71,7 +71,7 @@ class Renderer:
             return self._arc(colour, stroke_width=LINE_WIDTH)
         group = VGroup()
         for piece in pieces:
-            mob = Polyline(color=colour, stroke_width=LINE_WIDTH)
+            mob = PathMobject(color=colour, stroke_width=LINE_WIDTH)
             mob.set_points_as_corners([self.to_scene(xy) for xy in piece.points])
             group.add(mob)
             if piece.arrow:
