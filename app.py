@@ -54,7 +54,8 @@ class PlaneExplorer(Scene):
         """Change to a new view state, animated: the lines fade out while
         the icons glide to their new places (along the arc, for points at
         infinity), then the new state's lines fade in."""
-        moves = self.view.moves(self.state.layout, state.layout)
+        slide = self.view.moves(self.state.layout, state.layout)
+        moves = [] if slide is None else [slide]
         if self.overlay.submobjects:
             moves.append(FadeOut(self.overlay))
         if moves:
@@ -84,7 +85,7 @@ class PlaneExplorer(Scene):
         self.show(click(self.state, point, add=bool(modifiers & key.MOD_SHIFT)))
 
     def on_key_press(self, symbol, modifiers):
-        """A number key selects its key point; r, s and t move the points
+        """A number key selects its key point; r, s, t and p move the points
         (see MOVES); 0 resets; other keys keep Manim's meaning (q quits)."""
         char = chr(symbol) if symbol < 0x110000 else ""
         point = key_point(self.key_points, char)

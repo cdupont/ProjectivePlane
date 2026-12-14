@@ -83,7 +83,12 @@ def test_key_order_for_order_5():
 
 
 def test_move_keys():
-    assert MOVES == {"r": GridLayout.roll, "s": GridLayout.shear, "t": GridLayout.transpose}
+    assert MOVES == {
+        "r": GridLayout.roll,
+        "s": GridLayout.shear,
+        "t": GridLayout.transpose,
+        "p": GridLayout.projective_swap,
+    }
 
 
 @pytest.mark.parametrize("n", ORDERS)

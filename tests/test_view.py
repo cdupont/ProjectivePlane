@@ -3,7 +3,6 @@
 import math
 
 import numpy as np
-from manim.utils.paths import path_along_arc
 import pytest
 from manim import WHITE, ManimColor, config
 
@@ -11,7 +10,7 @@ from controller import key_points
 from layout import GridSlot, build
 from view import KEY_LINE_COLOUR, View
 from view_state import ViewState
-from style import COLOURS, position, travel_angle
+from style import COLOURS, position, travel
 
 ORDERS = [2, 5, 7]
 
@@ -110,19 +109,30 @@ def test_targets_follow_the_layout(view):
         assert np.allclose(targets[point], drawing.icons[point].get_center())
 
 
-def test_points_at_infinity_travel_along_the_arc(view):
+def test_icons_slide_along_their_paths(view):
     layout, drawing = view
-    sheared = layout.shear()
-    centre = drawing.to_scene((0, 0))
-    radius = np.linalg.norm(drawing.targets(layout)[layout.arc[0]] - centre)
-    for point in layout.arc:
-        start, end = drawing.targets(layout)[point], drawing.targets(sheared)[point]
-        angle = travel_angle(layout.slot_of(point), sheared.slot_of(point), layout.order)
-        halfway = path_along_arc(angle)(np.array([start]), np.array([end]), 0.5)[0]
-        # halfway through its move, a point at infinity is still on the arc's circle
-        assert math.isclose(np.linalg.norm(halfway - centre), radius, rel_tol=1e-9)
+    swapped = layout.projective_swap()
+    slide = drawing.moves(layout, swapped)
+    point = layout.arc[0]
+    icon = drawing.icons[point]
+    path = travel(layout.slot_of(point), swapped.slot_of(point), layout.order)
+    start = icon.get_center().copy()
+    try:
+        # halfway, each icon is on its path, in one piece
+        width = icon.width
+        slide.interpolate_mobject(0.5)
+        assert np.allclose(icon.get_center(), drawing.to_scene(path(0.5)))
+        assert np.isclose(icon.width, width)
+        # at the end, every moving icon is in its new place
+        slide.interpolate_mobject(1)
+        targets = drawing.targets(swapped)
+        assert all(np.allclose(drawing.icons[p].get_center(), targets[p]) for p in drawing.icons)
+    finally:
+        slide.interpolate_mobject(0)  # back where they were, for the other tests
+    assert np.allclose(icon.get_center(), start)
     # only the icons that move are animated: shear keeps the left column and vertical
-    assert len(drawing.moves(layout, sheared)) == len(layout.slots()) - layout.order - 1
+    assert len(drawing.moves(layout, layout.shear()).moving) == len(layout.slots()) - layout.order - 1
+    assert drawing.moves(layout, layout) is None
 
 
 def test_line_colours(view):

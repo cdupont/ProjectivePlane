@@ -6,6 +6,7 @@ view scales them to fit the frame.
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from layout import ArcSlot, GridLayout, GridSlot, Slot
@@ -75,13 +76,71 @@ def arc_span(order: int) -> tuple[float, float]:
     return min(arc_angle(m, order) for m in range(order)), math.pi / 2
 
 
-def travel_angle(start: Slot, end: Slot, order: int) -> float:
-    """How far, in radians, a point turns around the grid centre moving
-    from start to end: along the arc between two arc slots (positive is
-    anticlockwise), 0 otherwise, for a straight move."""
+Path = Callable[[float], tuple[float, float]]
+
+
+def travel(start: Slot, end: Slot, order: int) -> Path:
+    """The path a point takes from one slot to another, as a function of
+    the time t from 0 to 1, in grid spacings.
+
+    Between two arc slots it follows the arc. Between the grid and the
+    arc it goes round the outside of the grid: out from the grid point,
+    round by the arc's circle, and in. Within the grid it goes straight.
+    Either way it stays within the arc's circle, which the picture fits.
+    """
+    a, b = position(start, order), position(end, order)
     if isinstance(start, ArcSlot) and isinstance(end, ArcSlot):
-        return arc_angle(end.slope, order) - arc_angle(start.slope, order)
-    return 0.0
+        radius = arc_radius(order)
+        a1, a2 = arc_angle(start.slope, order), arc_angle(end.slope, order)
+        return lambda t: _polar(radius, a1 + (a2 - a1) * t)
+    if isinstance(start, ArcSlot) != isinstance(end, ArcSlot):
+        return _around(a, b, order)
+    return lambda t: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def _around(a: tuple[float, float], b: tuple[float, float], order: int) -> Path:
+    """From a to b round the grid centre: the shorter way, unless that
+    would cross the grid (for n = 2, round the bottom runs along the
+    bottom row), then the longer way."""
+    short = (math.atan2(b[1], b[0]) - math.atan2(a[1], a[0]) + math.pi) % (2 * math.pi) - math.pi
+    long = short - math.copysign(2 * math.pi, short)
+    paths = [_turning(a, b, turn, order) for turn in (short, long)]
+    half = (order - 1) / 2  # the grid's outer points
+    clear = lambda path: all(max(map(abs, path(k / 20))) > half for k in range(2, 19))
+    return next((path for path in paths if clear(path)), paths[0])
+
+
+def _turning(a: tuple[float, float], b: tuple[float, float], turn: float, order: int) -> Path:
+    """From a to b, turning by `turn` round the grid centre. It moves out
+    to the arc's circle by halfway and back in by the end, never beyond
+    the circle and never below the picture's lowest point, so it stays in
+    the picture. The turning starts and ends gently, so the path leaves a
+    and reaches b nearly head-on from the centre, and does not cross the
+    grid points beside them."""
+    radius = arc_radius(order)
+    # the picture's lowest point: the arc's lowest slot, or the grid's bottom row
+    floor = min(radius * math.sin(arc_span(order)[0]), -(order - 1) / 2)
+    r1, r2 = math.hypot(*a), math.hypot(*b)
+    a1 = math.atan2(a[1], a[0])
+
+    def at(t: float) -> tuple[float, float]:
+        if t <= 0:
+            return a
+        if t >= 1:
+            return b
+        angle = a1 + turn * t * t * (3 - 2 * t)
+        # out to the circle by halfway, and back in, but no lower than the floor
+        inner = r1 if t < 0.5 else r2
+        r = inner + (radius - inner) * math.sin(math.pi * t)
+        if r * math.sin(angle) < floor:
+            r = floor / math.sin(angle)
+        return _polar(r, angle)
+
+    return at
+
+
+def _polar(radius: float, angle: float) -> tuple[float, float]:
+    return (radius * math.cos(angle), radius * math.sin(angle))
 
 
 def position(slot: Slot, order: int) -> tuple[float, float]:

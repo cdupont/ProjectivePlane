@@ -6,7 +6,7 @@ import pytest
 
 from controller import key_points
 from layout import ArcSlot, GridSlot, build
-from style import COLOURS, ICONS, arc_angle, arc_radius, arc_span, colours, drawn_slope, icon, position, positions, travel_angle
+from style import COLOURS, ICONS, arc_angle, arc_radius, arc_span, colours, drawn_slope, icon, position, positions, travel
 
 ORDERS = [2, 3, 5, 7]
 DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -86,11 +86,37 @@ def test_positions_are_distinct(n):
     assert len(set(pos.values())) == len(pos)
 
 
-def test_travel_angle():
+def test_travel_along_the_arc():
     n = 5
-    # along the arc: from slope 2 (above horizontal) to slope 3 (drawn -2, below), clockwise
-    assert math.isclose(travel_angle(ArcSlot(2), ArcSlot(3), n), -2 * math.atan(2))
-    assert math.isclose(travel_angle(ArcSlot(0), ArcSlot(None), n), math.pi / 2)
-    # into or out of the grid, or within it: straight
-    assert travel_angle(GridSlot(0, 0), ArcSlot(1), n) == 0
-    assert travel_angle(GridSlot(0, 0), GridSlot(0, 1), n) == 0
+    path = travel(ArcSlot(2), ArcSlot(3), n)
+    assert all(math.isclose(a, b) for a, b in zip(path(0), position(ArcSlot(2), n)))
+    assert all(math.isclose(a, b) for a, b in zip(path(1), position(ArcSlot(3), n)))
+    for k in range(11):
+        x, y = path(k / 10)
+        assert math.isclose(math.hypot(x, y), arc_radius(n))  # on the arc's circle
+        assert x > 0  # by the right, through horizontal, not round the left
+
+
+def test_travel_within_the_grid_is_straight():
+    path = travel(GridSlot(1, 1), GridSlot(3, 2), 5)
+    assert path(0.5) == (0.0, -0.5)  # halfway between (-1, -1) and (1, 0)
+
+
+@pytest.mark.parametrize("n", [2, 3, 5, 7])
+def test_travel_between_grid_and_arc_goes_round_the_grid(n):
+    edge = n / 2  # the grid's edges, half a spacing outside its points
+    for y in range(n):
+        for slot in (ArcSlot(m) for m in range(n)):
+            for start, end in ((GridSlot(0, y), slot), (slot, GridSlot(0, y))):
+                path = travel(start, end, n)
+                assert path(0) == position(start, n) and path(1) == position(end, n)
+                # away from its two ends, it stays outside the grid
+                for k in range(2, 19):
+                    x, y_ = path(k / 20)
+                    assert max(abs(x), abs(y_)) > edge - 0.5, (start, end, k)
+                # never beyond the arc's circle, nor below the lowest slot: the picture fits those
+                floor = min(position(s, n)[1] for s in [ArcSlot(m) for m in range(n)] + [GridSlot(0, 0)])
+                for k in range(101):
+                    x, y_ = path(k / 100)
+                    assert math.hypot(x, y_) <= arc_radius(n) + 1e-9
+                    assert y_ >= floor - 1e-9

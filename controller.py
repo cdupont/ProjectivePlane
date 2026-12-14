@@ -21,6 +21,7 @@ MOVES: dict[str, Callable[[GridLayout], GridLayout]] = {
     "r": GridLayout.roll,
     "s": GridLayout.shear,
     "t": GridLayout.transpose,
+    "p": GridLayout.projective_swap,
 }
 # the key that returns to the initial view
 RESET = "0"
