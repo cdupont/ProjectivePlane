@@ -2,7 +2,7 @@
 
 import pytest
 
-from layout import ArcSlot, GridLayout, GridSlot, build
+from layout import ArcSlot, GridLayout, GridSlot, build, coordinates
 from view_state import ViewState
 
 ORDERS = [2, 3, 5, 7]
@@ -36,7 +36,7 @@ def test_point_at_and_slot_of_are_inverse(n):
 @pytest.mark.parametrize("n", ORDERS)
 def test_coordinates_are_distinct_projective_points(n):
     _, layout = build(n)
-    coords = [layout.coordinates(s) for s in layout.slots()]
+    coords = [coordinates(s) for s in layout.slots()]
     assert len(set(coords)) == len(coords)
     # canonical form: the first nonzero of (z, x, y) is 1
     for x, y, z in coords:
@@ -46,7 +46,7 @@ def test_coordinates_are_distinct_projective_points(n):
 @pytest.mark.parametrize("n", ORDERS)
 def test_arc_is_the_line_at_infinity(n):
     plane, layout = build(n)
-    at_infinity = {layout.point_at(s) for s in layout.slots() if layout.coordinates(s)[2] == 0}
+    at_infinity = {layout.point_at(s) for s in layout.slots() if coordinates(s)[2] == 0}
     assert at_infinity == set(layout.arc)
     assert frozenset(layout.arc) in plane.lines
 

@@ -5,7 +5,7 @@ from itertools import product
 import pytest
 
 import layout as layout_module
-from layout import ArcSlot, GridLayout, GridSlot, build
+from layout import ArcSlot, GridLayout, GridSlot, build, coordinates, slot_at
 
 ORDERS = [2, 3, 5, 7]
 MOVES = ("roll", "shear", "transpose", "projective_swap")
@@ -122,11 +122,11 @@ def test_projective_swap(n):
 def test_slot_at(n):
     _, layout = build(n)
     for slot in layout.slots():
-        coords = layout.coordinates(slot)
+        coords = coordinates(slot)
         for k in range(1, n):  # any nonzero scaling
-            assert layout.slot_at(tuple(k * c for c in coords)) == slot
+            assert slot_at(tuple(k * c for c in coords), n) == slot
     with pytest.raises(ValueError):
-        layout.slot_at((0, 0, 0))
+        slot_at((0, 0, 0), n)
 
 
 # generation: the moves reach every arrangement of the plane

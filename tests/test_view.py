@@ -1,13 +1,11 @@
 """The static view: icons in place, coloured, inside the frame."""
 
-import math
-
 import numpy as np
 import pytest
 from manim import WHITE, ManimColor, config
 
 from controller import help_line, key_points
-from layout import GridSlot, build
+from layout import GridLayout, GridSlot, build
 from view import KEY_LINE_COLOUR, View
 from view_state import ViewState
 from style import COLOURS, position, travel
@@ -172,3 +170,14 @@ def test_help_line_sits_below_the_picture(view):
 def test_from_scene_undoes_to_scene(view):
     _, drawing = view
     assert np.allclose(drawing.from_scene(drawing.to_scene((1.5, -2.0))), (1.5, -2.0))
+
+
+def test_only_transpose_moves_points_at_infinity_straight(view):
+    layout, drawing = view
+    point = layout.arc[0]  # horizontal: shear and transpose both move it along the arc
+    for move, along_arc in ((layout.shear, True), (layout.transpose, False)):
+        new = move()
+        path = travel(layout.slot_of(point), new.slot_of(point), layout.order, along_arc)
+        slide = drawing.moves(layout, new, getattr(GridLayout, move.__name__))
+        (_, slid), = [(i, p) for i, p in slide.moving if i is drawing.icons[point]]
+        assert np.allclose(slid(0.5), drawing.to_scene(path(0.5)))

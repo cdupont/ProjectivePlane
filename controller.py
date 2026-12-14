@@ -16,23 +16,21 @@ from view_state import ViewState
 # how close a click must be to a point to pick it, in grid spacings
 PICK_RADIUS = 0.45
 
-# the key for each transformation of the layout
+# the key for each transformation of the layout, and its name in the help line
+MOVE_NAMES = {"r": "roll", "s": "shear", "t": "transpose", "p": "projective swap"}
 MOVES: dict[str, Callable[[GridLayout], GridLayout]] = {
     "r": GridLayout.roll,
     "s": GridLayout.shear,
     "t": GridLayout.transpose,
     "p": GridLayout.projective_swap,
 }
-# moves whose points at infinity go straight to their new places, rather
-# than along the arc
-STRAIGHT = {GridLayout.transpose}
 # the key that returns to the initial view
 RESET = "0"
 
 
 def help_line(order: int) -> str:
     """The keys, in one line, for the bottom of the window."""
-    moves = " · ".join(f"{char} {move.__name__.replace('_', ' ')}" for char, move in MOVES.items())
+    moves = " · ".join(f"{char} {MOVE_NAMES[char]}" for char in MOVES)
     return f"click or 1–{order + 1} select · Shift adds · {moves} · {RESET} reset · q quit"
 
 

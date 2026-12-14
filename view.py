@@ -11,7 +11,7 @@ from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 
 from layout import GridLayout
 from plane import Line, Point, ProjectivePlane
-from style import arc_radius, arc_span, arrowhead, colours, icon, lead_in, line_path, position, travel
+from style import STRAIGHT, arc_radius, arc_span, arrowhead, colours, icon, lead_in, line_path, position, travel
 from view_state import ViewState
 
 FONT = "DejaVu Sans"  # the font the icons were checked against
@@ -60,8 +60,8 @@ class Slide(Animation):
         return VGroup()  # nothing to copy: the paths say where each icon starts
 
     def interpolate_mobject(self, alpha: float) -> None:
-        for icon, path in self.moving:
-            icon.move_to(path(alpha))
+        for mob, path in self.moving:
+            mob.move_to(path(alpha))
 
 
 class View:
@@ -80,11 +80,13 @@ class View:
         """Where each point's icon belongs in this layout, in the scene."""
         return {layout.point_at(slot): self.to_scene(position(slot, self.order)) for slot in layout.slots()}
 
-    def moves(self, old: GridLayout, new: GridLayout, along_arc: bool = True) -> "Slide | None":
+    def moves(self, old: GridLayout, new: GridLayout, transformation=None) -> "Slide | None":
         """The animation taking every icon that moves from its place in the
-        old layout to its place in the new one, along its travel path:
-        along the arc (unless not along_arc), round the grid, or straight
-        (see style.travel). None if nothing moves."""
+        old layout to its place in the new one, by the given transformation
+        if any, along its travel path: along the arc (unless the
+        transformation is one of style.STRAIGHT), round the grid, or
+        straight (see style.travel). None if nothing moves."""
+        along_arc = transformation not in STRAIGHT
         paths = {
             point: travel(old.slot_of(point), new.slot_of(point), self.order, along_arc)
             for point in self.icons

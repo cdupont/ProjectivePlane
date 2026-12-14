@@ -72,14 +72,6 @@ class GridLayout:
     def slot_of(self, point: Point) -> Slot:
         return self._slot_of[point]
 
-    @staticmethod
-    def coordinates(slot: Slot) -> Coords:
-        return coordinates(slot)
-
-    def slot_at(self, coords: Coords) -> Slot:
-        """The slot with these homogeneous coordinates, in any scaling."""
-        return slot_at(coords, self.order)
-
     # Transformations act on positions, not on points: every point moves
     # from its slot to the transformed slot. Each returns a new layout and
     # leaves this one unchanged, so old and new can be animated. Which key

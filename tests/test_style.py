@@ -6,7 +6,7 @@ import pytest
 
 from controller import key_points
 from layout import ArcSlot, GridSlot, build
-from style import COLOURS, ICONS, arc_angle, arc_radius, arc_span, colours, drawn_slope, icon, position, positions, travel
+from style import COLOURS, ICONS, arc_angle, arc_radius, arc_span, colours, drawn_slope, icon, position, travel
 
 ORDERS = [2, 3, 5, 7]
 DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -81,9 +81,8 @@ def test_arc_angles(n):
 @pytest.mark.parametrize("n", ORDERS)
 def test_positions_are_distinct(n):
     _, layout = build(n)
-    pos = positions(layout)
-    assert sorted(pos) == list(range(n * n + n + 1))  # one position per point
-    assert len(set(pos.values())) == len(pos)
+    pos = [position(slot, n) for slot in layout.slots()]
+    assert len(set(pos)) == len(pos)  # one position per slot
 
 
 def test_travel_along_the_arc():

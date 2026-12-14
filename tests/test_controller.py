@@ -2,7 +2,7 @@
 
 import pytest
 
-from controller import MOVES, RESET, STRAIGHT, click, help_line, key_point, key_points, move, pick
+from controller import MOVE_NAMES, MOVES, RESET, click, help_line, key_point, key_points, move, pick
 from layout import ArcSlot, GridLayout, GridSlot, build
 from style import position
 from view_state import ViewState
@@ -139,8 +139,8 @@ def test_reset_key_is_free(n):
     assert key_point(key_points(layout), RESET) is None
 
 
-def test_only_transpose_moves_points_at_infinity_straight():
-    assert STRAIGHT == {GridLayout.transpose}
+def test_every_move_has_a_name():
+    assert MOVE_NAMES.keys() == MOVES.keys()
 
 
 @pytest.mark.parametrize("n", [2, 5, 7])

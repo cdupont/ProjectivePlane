@@ -78,16 +78,20 @@ def arc_span(order: int) -> tuple[float, float]:
 
 Path = Callable[[float], tuple[float, float]]
 
+# moves whose points at infinity go straight to their new places, rather
+# than along the arc
+STRAIGHT = {GridLayout.transpose}
+
 
 def travel(start: Slot, end: Slot, order: int, along_arc: bool = True) -> Path:
     """The path a point takes from one slot to another, as a function of
     the time t from 0 to 1, in grid spacings.
 
     Between two arc slots it follows the arc, or goes straight if not
-    along_arc. Between the grid and the
-    arc it goes round the outside of the grid: out from the grid point,
-    round by the arc's circle, and in. Within the grid it goes straight.
-    Either way it stays within the arc's circle, which the picture fits.
+    along_arc. Between the grid and the arc it goes round the outside of
+    the grid: out from the grid point, round by the arc's circle, and in.
+    Within the grid it goes straight. Either way it stays within the arc's
+    circle, which the picture fits.
     """
     a, b = position(start, order), position(end, order)
     if along_arc and isinstance(start, ArcSlot) and isinstance(end, ArcSlot):
@@ -155,14 +159,8 @@ def position(slot: Slot, order: int) -> tuple[float, float]:
             half = (order - 1) / 2
             return (x - half, y - half)
         case ArcSlot(slope):
-            angle = arc_angle(slope, order)
-            radius = arc_radius(order)
-            return (radius * math.cos(angle), radius * math.sin(angle))
+            return _polar(arc_radius(order), arc_angle(slope, order))
 
-
-def positions(layout: GridLayout) -> dict[Point, tuple[float, float]]:
-    """Each point's (x, y) position, from its slot."""
-    return {layout.point_at(slot): position(slot, layout.order) for slot in layout.slots()}
 
 
 # Drawing lines. A line of the grid runs through its n grid points in order
