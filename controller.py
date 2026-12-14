@@ -23,6 +23,9 @@ MOVES: dict[str, Callable[[GridLayout], GridLayout]] = {
     "t": GridLayout.transpose,
     "p": GridLayout.projective_swap,
 }
+# moves whose points at infinity go straight to their new places, rather
+# than along the arc
+STRAIGHT = {GridLayout.transpose}
 # the key that returns to the initial view
 RESET = "0"
 

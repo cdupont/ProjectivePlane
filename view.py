@@ -73,13 +73,13 @@ class View:
         """Where each point's icon belongs in this layout, in the scene."""
         return {layout.point_at(slot): self.to_scene(position(slot, self.order)) for slot in layout.slots()}
 
-    def moves(self, old: GridLayout, new: GridLayout) -> "Slide | None":
+    def moves(self, old: GridLayout, new: GridLayout, along_arc: bool = True) -> "Slide | None":
         """The animation taking every icon that moves from its place in the
         old layout to its place in the new one, along its travel path:
-        along the arc, round the grid, or straight (see style.travel).
-        None if nothing moves."""
+        along the arc (unless not along_arc), round the grid, or straight
+        (see style.travel). None if nothing moves."""
         paths = {
-            point: travel(old.slot_of(point), new.slot_of(point), self.order)
+            point: travel(old.slot_of(point), new.slot_of(point), self.order, along_arc)
             for point in self.icons
             if old.slot_of(point) != new.slot_of(point)
         }

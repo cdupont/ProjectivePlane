@@ -97,6 +97,13 @@ def test_travel_along_the_arc():
         assert x > 0  # by the right, through horizontal, not round the left
 
 
+def test_travel_between_arc_slots_can_be_straight():
+    n = 5
+    path = travel(ArcSlot(2), ArcSlot(3), n, along_arc=False)
+    (x0, y0), (x1, y1) = position(ArcSlot(2), n), position(ArcSlot(3), n)
+    assert all(math.isclose(a, b) for a, b in zip(path(0.5), ((x0 + x1) / 2, (y0 + y1) / 2)))
+
+
 def test_travel_within_the_grid_is_straight():
     path = travel(GridSlot(1, 1), GridSlot(3, 2), 5)
     assert path(0.5) == (0.0, -0.5)  # halfway between (-1, -1) and (1, 0)

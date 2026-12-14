@@ -79,17 +79,18 @@ def arc_span(order: int) -> tuple[float, float]:
 Path = Callable[[float], tuple[float, float]]
 
 
-def travel(start: Slot, end: Slot, order: int) -> Path:
+def travel(start: Slot, end: Slot, order: int, along_arc: bool = True) -> Path:
     """The path a point takes from one slot to another, as a function of
     the time t from 0 to 1, in grid spacings.
 
-    Between two arc slots it follows the arc. Between the grid and the
+    Between two arc slots it follows the arc, or goes straight if not
+    along_arc. Between the grid and the
     arc it goes round the outside of the grid: out from the grid point,
     round by the arc's circle, and in. Within the grid it goes straight.
     Either way it stays within the arc's circle, which the picture fits.
     """
     a, b = position(start, order), position(end, order)
-    if isinstance(start, ArcSlot) and isinstance(end, ArcSlot):
+    if along_arc and isinstance(start, ArcSlot) and isinstance(end, ArcSlot):
         radius = arc_radius(order)
         a1, a2 = arc_angle(start.slope, order), arc_angle(end.slope, order)
         return lambda t: _polar(radius, a1 + (a2 - a1) * t)

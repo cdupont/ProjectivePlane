@@ -9,7 +9,7 @@ from manim import FadeIn, FadeOut, RendererType, Scene, VGroup, config
 from manim.data_structures import MethodWithArgs
 from pyglet.window import key
 
-from controller import MOVES, RESET, click, key_point, key_points, move, pick
+from controller import MOVES, RESET, STRAIGHT, click, key_point, key_points, move, pick
 from layout import build
 from view import View
 from view_state import ViewState
@@ -44,17 +44,17 @@ class PlaneExplorer(Scene):
 
     def transform(self, transformation) -> None:
         """Move every point as the transformation says."""
-        self.go_to(move(self.state, transformation))
+        self.go_to(move(self.state, transformation), along_arc=transformation not in STRAIGHT)
 
     def reset(self) -> None:
         """Back to the initial view: the starting layout, nothing selected."""
         self.go_to(ViewState.initial(self.start))
 
-    def go_to(self, state: ViewState) -> None:
+    def go_to(self, state: ViewState, along_arc: bool = True) -> None:
         """Change to a new view state, animated: the lines fade out while
         the icons glide to their new places (along the arc, for points at
         infinity), then the new state's lines fade in."""
-        slide = self.view.moves(self.state.layout, state.layout)
+        slide = self.view.moves(self.state.layout, state.layout, along_arc)
         moves = [] if slide is None else [slide]
         if self.overlay.submobjects:
             moves.append(FadeOut(self.overlay))
