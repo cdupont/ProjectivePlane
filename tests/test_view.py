@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from manim import WHITE, ManimColor, config
 
-from controller import key_points
+from controller import help_line, key_points
 from layout import GridSlot, build
 from view import KEY_LINE_COLOUR, View
 from view_state import ViewState
@@ -158,3 +158,17 @@ def test_selection_builds_with_the_opengl_renderer():
         assert len(group) == 5 + 1 + 1  # the lines and the ring
     finally:
         config.renderer = previous
+
+
+def test_help_line_sits_below_the_picture(view):
+    layout, drawing = view
+    help = drawing.help(help_line(layout.order))
+    lowest = min(icon.get_bottom()[1] for icon in drawing.icons.values())
+    assert help.get_top()[1] < lowest
+    assert help.get_bottom()[1] > -config.frame_height / 2
+    assert help.width < config.frame_width
+
+
+def test_from_scene_undoes_to_scene(view):
+    _, drawing = view
+    assert np.allclose(drawing.from_scene(drawing.to_scene((1.5, -2.0))), (1.5, -2.0))

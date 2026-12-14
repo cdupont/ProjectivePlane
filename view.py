@@ -5,7 +5,7 @@ identity on screen; the scene animates them to their targets.
 """
 
 import numpy as np
-from manim import GREY, WHITE, YELLOW, Animation, Arc, Circle, Dot, Mobject, Polygon, Text, VGroup, VMobject, config
+from manim import DOWN, GREY, WHITE, YELLOW, Animation, Arc, Circle, Dot, Mobject, Polygon, Text, VGroup, VMobject, config
 
 from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 
@@ -26,6 +26,13 @@ LINE_WIDTH = 4
 DOT_RADIUS = 0.025  # the dots leading a wrapped line back in, in grid spacings
 RING_COLOUR = YELLOW  # around each selected point
 RING_SIZE = 0.8  # the ring's diameter, in grid spacings
+HELP_COLOUR = GREY
+HELP_FONT_SIZE = 12
+# the size the help line is laid out at, before scaling down to HELP_FONT_SIZE:
+# laid out small, Pango rounds the letter spacing badly
+HELP_LAYOUT_SIZE = 48
+HELP_STRIP = 0.5  # the height kept free for the help line, at the bottom of the frame
+HELP_EDGE = 0.15  # the help line's gap from the bottom of the frame
 
 
 class PathMobject(VMobject, metaclass=ConvertToOpenGL):
@@ -135,18 +142,24 @@ class View:
     def to_scene(self, xy: tuple[float, float]) -> np.ndarray:
         """A position in grid spacings -> a point in the scene."""
         x, y = xy
-        return np.array([(x - self.centre[0]) * self.scale, (y - self.centre[1]) * self.scale, 0.0])
+        return np.array([(x - self.centre[0]) * self.scale, (y - self.centre[1]) * self.scale + self.lift, 0.0])
 
     def from_scene(self, point) -> tuple[float, float]:
         """A point in the scene -> a position in grid spacings."""
-        return (point[0] / self.scale + self.centre[0], point[1] / self.scale + self.centre[1])
+        return (point[0] / self.scale + self.centre[0], (point[1] - self.lift) / self.scale + self.centre[1])
+
+    def help(self, line: str) -> Mobject:
+        """The help line, along the bottom of the frame."""
+        text = Text(line, font=FONT, font_size=HELP_LAYOUT_SIZE, color=HELP_COLOUR)
+        return text.scale(HELP_FONT_SIZE / HELP_LAYOUT_SIZE).to_edge(DOWN, buff=HELP_EDGE)
 
     def colour(self, point: Point) -> str:
         """A key point's own colour; white for the others."""
         return self.colours.get(point, WHITE)
 
     def _fit_to_frame(self, layout: GridLayout) -> None:
-        """Scale and centre the grid and arc to fill the frame.
+        """Scale and centre the grid and arc to fill the frame, above the
+        strip kept for the help line.
 
         Depends only on the order, not on where the points are, so the
         picture never jumps when points move.
@@ -155,8 +168,9 @@ class View:
         pad = ICON_SIZE  # room for the icons on the edges
         width = max(xs) - min(xs) + pad
         height = max(ys) - min(ys) + pad
-        self.scale = MARGIN * min(config.frame_width / width, config.frame_height / height)
+        self.scale = MARGIN * min(config.frame_width / width, (config.frame_height - HELP_STRIP) / height)
         self.centre = ((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2)
+        self.lift = HELP_STRIP / 2  # how far the picture sits above the frame's centre
 
     def _arc(self, colour: str, stroke_width: float) -> Arc:
         start, end = arc_span(self.order)

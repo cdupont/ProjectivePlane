@@ -37,6 +37,22 @@ PLANE_ORDER=7 manim --renderer=opengl -p app.py PlaneExplorer
 
 Press `q`, or type `exit` in the terminal, to close it.
 
+### Keys
+
+| Key | Action |
+|---|---|
+| click | Select a point and show every line through it; click it again, or empty space, to clear |
+| `1` … `n+1` | Select a point at infinity, numbered from the top of the arc down, as clicking it does |
+| Shift | With a click or a number key, add a point to the selection, or take it out |
+| `r` | Roll: the top row goes to the bottom |
+| `s` | Shear: column x slides up by x |
+| `t` | Transpose: mirror across the diagonal |
+| `p` | Projective swap: the left column and the arc trade places |
+| `0` | Reset to the start |
+| `q` | Quit |
+
+The same keys are listed along the bottom of the window.
+
 To save a still image instead, without opening a window:
 
 ```bash

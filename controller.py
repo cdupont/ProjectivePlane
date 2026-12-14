@@ -30,6 +30,12 @@ STRAIGHT = {GridLayout.transpose}
 RESET = "0"
 
 
+def help_line(order: int) -> str:
+    """The keys, in one line, for the bottom of the window."""
+    moves = " · ".join(f"{char} {move.__name__.replace('_', ' ')}" for char, move in MOVES.items())
+    return f"click or 1–{order + 1} select · Shift adds · {moves} · {RESET} reset · q quit"
+
+
 def key_points(layout: GridLayout) -> tuple[Point, ...]:
     """The point each number key selects: key k + 1 -> key_points[k].
 

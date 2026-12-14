@@ -20,15 +20,18 @@ transformations to see how the structure behaves.
 ### User experience
 On launch the window shows:
 - the n×n grid of points, flat, facing the camera;
-- the n+1 points at infinity on an arc around the top-right corner of the grid.
+- the n+1 points at infinity on an arc around the top-right corner of the grid;
+- a help line listing the keys, along the bottom.
 
 The user can then:
-- click a point to show every line through it;
-- press 1..n+1 to switch on/off the lines through each point at infinity;
+- click a point to show every line through it, or Shift-click to add it
+  to the selection;
+- press 1..n+1 to select a point at infinity, as clicking it does;
 - press r to roll the rows (top row goes to the bottom);
 - press s to shear the columns;
 - press t to transpose the grid (mirror across the diagonal);
-- press p to swap the left column with the line at infinity.
+- press p to swap the left column with the line at infinity;
+- press 0 to go back to the start.
 
 Together r, s, t and p reach every collineation of the plane, so every
 possible arrangement of the grid and arc.
@@ -47,7 +50,7 @@ possible arrangement of the grid and arc.
 | F7 | Transpose (t) | (x, y) → (y, x): a mirror across the diagonal through the bottom-left point. y = mx + b becomes x = my + b, so slope m → 1/m: horizontal and vertical swap, slope 1 stays fixed, the other slopes swap in pairs along the arc. 2 presses return to the start. |
 | F8 | Projective swap (p) | In homogeneous coordinates (x : y : z) → (z : y : x), with affine (x, y) = (x : y : 1). Swaps the left column with the line at infinity: (0, y) ↔ the point at infinity of slope y ((0, 0) ↔ horizontal), and the vertical point at infinity, on both lines, stays fixed. The other grid points move within the grid: (x, y) → (1/x, y/x), so columns 1..n−1 are permuted and reordered. Points cross between grid and arc. 2 presses return to the start. |
 | F9 | Reset (0) | Returns to the initial view. |
-| F10 | Animation | All transitions are animated (≈0.5–1 s), never instant jumps. |
+| F10 | Animation | Moves and reset are animated (≈0.5–1 s), never instant jumps. Selection changes are immediate. |
 
 ### Mathematical
 | ID | Name | Description |
@@ -62,7 +65,7 @@ possible arrangement of the grid and arc.
 |---|---|---|
 | V1 | Direction colours | Each key point (F4) has its own colour, which follows it wherever it goes, including onto the grid (F8). Every line except the key points' own line meets that line in exactly one key point, and takes its colour; the key points' line is grey. |
 | V2 | Icons | Each point has its own icon (a pictogram), fixed for the whole session: the icon identifies the point and follows it through every transformation, so the user sees where each point goes. n²+n+1 distinct icons are needed (31 for n = 5, 57 for n = 7). Icons always face the camera. |
-| V3 | Help | A small on-screen help line lists the keys. |
+| V3 | Help | A small help line along the bottom of the window lists the keys; the picture is fitted above it. |
 
 ### Technical
 | ID | Name | Description |
@@ -125,12 +128,19 @@ flowchart LR
 - Risk: by default Manim CE binds `r` (camera reset) and `q` (quit) in
   `on_key_press`. Our override must handle `r` before falling back to the
   default, and keep `q` for quit.
-- By default a left-button drag rotates the camera (`on_mouse_drag`), which
-  would tilt the flat view and break hit-testing in scene coordinates. The
-  scene overrides `on_mouse_drag` to do nothing. `interactive_embed()`
-  needs IPython.
-- Animations triggered from events run through `self.play(...)` inside the
-  handler.
+- By default Manim moves the camera from the mouse, which would tilt or
+  shift the flat view and break hit-testing in scene coordinates: a
+  left-button drag rotates it (`on_mouse_drag`), moving the mouse with
+  Shift held pans it (`on_mouse_motion`), and the wheel zooms it
+  (`on_mouse_scroll`). The scene overrides all three: the drag and the
+  wheel do nothing, and the motion only follows the mouse.
+  `interactive_embed()` needs IPython.
+- Animations triggered from events are not played inside the handler:
+  events arrive while the window is handing them out, and an animation
+  played there makes the window hold back the next event, so a key seems
+  to need pressing twice. The handler puts the animation on the scene's
+  queue instead (`self.queue`, a `MethodWithArgs`), and the interactive
+  loop plays it.
 
 ### Milestones
 1. Data structures: the model (points as ids, lines as sets of points),

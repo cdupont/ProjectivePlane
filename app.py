@@ -9,7 +9,7 @@ from manim import FadeIn, FadeOut, RendererType, Scene, VGroup, config
 from manim.data_structures import MethodWithArgs
 from pyglet.window import key
 
-from controller import MOVES, RESET, STRAIGHT, click, key_point, key_points, move, pick
+from controller import MOVES, RESET, STRAIGHT, click, help_line, key_point, key_points, move, pick
 from layout import build
 from view import View
 from view_state import ViewState
@@ -27,7 +27,7 @@ class PlaneExplorer(Scene):
         self.key_points = key_points(layout)
         self.state = ViewState.initial(layout)
         self.view = View(self.plane, layout, self.key_points)
-        self.add(self.view.mobject())
+        self.add(self.view.mobject(), self.view.help(help_line(ORDER)))
         self.overlay = VGroup()  # what depends on the state: ring and lines
 
         # keep the window open for keyboard and mouse input
@@ -111,3 +111,7 @@ class PlaneExplorer(Scene):
         the camera, which would move the view while Shift adds to the
         selection, and break clicking on points."""
         self.mouse_point.move_to(point)
+
+    def on_mouse_scroll(self, point, offset):
+        """Do nothing: by default the wheel zooms the camera, which would
+        make clicks pick the wrong points."""
