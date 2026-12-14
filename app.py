@@ -84,9 +84,17 @@ class PlaneExplorer(Scene):
         adds to the selection instead of replacing it."""
         self.show(click(self.state, point, add=bool(modifiers & key.MOD_SHIFT)))
 
+    def select_at(self, scene_point, modifiers) -> None:
+        """What a click does: select the point under it, in the layout as
+        it is now."""
+        self.select(pick(self.state.layout, self.view.from_scene(scene_point)), modifiers)
+
     def on_key_press(self, symbol, modifiers):
         """A number key selects its key point; r, s, t and p move the points
-        (see MOVES); 0 resets; other keys keep Manim's meaning (q quits)."""
+        (see MOVES); 0 resets; other keys keep Manim's meaning (q quits).
+        Everything waits its turn (see soon): events keep arriving while a
+        move plays, and a selection made then would be drawn for the old
+        layout, and lost when the move ends."""
         char = chr(symbol) if symbol < 0x110000 else ""
         point = key_point(self.key_points, char)
         if char in MOVES:
@@ -94,13 +102,14 @@ class PlaneExplorer(Scene):
         elif char == RESET:
             self.soon(self.reset)
         elif point is not None:
-            self.select(point, modifiers)
+            self.soon(self.select, point, modifiers)
         else:
             super().on_key_press(symbol, modifiers)
 
     def on_mouse_press(self, point, button, modifiers):
         if button == "LEFT":
-            self.select(pick(self.state.layout, self.view.from_scene(point)), modifiers)
+            # picked once any move has finished, among the points as they then are
+            self.soon(self.select_at, point.copy(), modifiers)
 
     def on_mouse_drag(self, point, d_point, buttons, modifiers):
         """Do nothing: by default a drag rotates the camera, which would tilt
